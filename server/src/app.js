@@ -8,6 +8,7 @@ const { rateLimit } = require('express-rate-limit');
 const errorMiddleware = require('./middlewares/error.middleware');
 const ApiError = require('./utils/ApiError');
 const ApiResponse = require('./utils/ApiResponse');
+const authRoutes = require('./modules/auth/auth.routes');
 
 const app = express();
 
@@ -29,6 +30,8 @@ app.use(rateLimit({
 app.get('/api/v1/health', (req, res) => {
   res.status(200).json(new ApiResponse(200, { status: 'ok' }, 'Service is healthy'));
 });
+
+app.use('/api/v1/auth', authRoutes);
 
 app.use((req, res, next) => {
   next(new ApiError(404, `Route not found: ${req.originalUrl}`));
