@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useDispatch } from 'react-redux'
+import { useDispatch, useSelector } from 'react-redux'
 import { Route, Routes } from 'react-router-dom'
 import MainLayout from './layouts/MainLayout'
 import HomePage from './pages/HomePage'
@@ -12,13 +12,22 @@ import ProtectedRoute from './components/ProtectedRoute'
 import { fetchCurrentUser } from './features/auth/authSlice'
 import ProductsPage from './pages/ProductsPage'
 import ProductDetailsPage from './pages/ProductDetailsPage'
+import CartPage from './pages/CartPage'
+import { fetchCart } from './features/cart/cartSlice'
 
 function App() {
   const dispatch = useDispatch()
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated)
 
   useEffect(() => {
     dispatch(fetchCurrentUser())
   }, [dispatch])
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      dispatch(fetchCart())
+    }
+  }, [dispatch, isAuthenticated])
 
   return (
     <Routes>
@@ -30,6 +39,7 @@ function App() {
         <Route path="register" element={<RegisterPage />} />
         <Route element={<ProtectedRoute />}>
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="cart" element={<CartPage />} />
         </Route>
         <Route element={<ProtectedRoute adminOnly />}>
           <Route path="admin" element={<AdminDashboardPage />} />

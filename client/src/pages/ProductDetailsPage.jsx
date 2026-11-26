@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ChevronRight, Minus, Plus, ShoppingBag, Star } from 'lucide-react'
+import { ArrowLeft, ChevronRight, LoaderCircle, Minus, Plus, ShoppingBag, Star } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { addToCart } from '../features/cart/cartSlice'
 import { fetchProductByIdOrSlug } from '../features/products/productsSlice'
 import formatCurrency from '../utils/formatCurrency'
 
@@ -10,9 +11,12 @@ const fallbackImage = 'https://placehold.co/900x900/f1f5f9/64748b?text=Image+una
 function ProductDetailsPage() {
   const { idOrSlug } = useParams()
   const dispatch = useDispatch()
+  const navigate = useNavigate()
   const { selectedProduct: product, detailsLoading, error } = useSelector((state) => state.products)
+  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated)
+  const { updating: cartUpdating, error: cartError } = useSelector((state) => state.cart)
   const [selection, setSelection] = useState({ identifier: idOrSlug, activeImage: 0, quantity: 1 })
-  const [showToast, setShowToast] = useState(false)
+  const [cartFeedback, setCartFeedback] = useState('')
   const activeImage = selection.identifier === idOrSlug ? selection.activeImage : 0
   const quantity = selection.identifier === idOrSlug ? selection.quantity : 1
 
@@ -21,10 +25,10 @@ function ProductDetailsPage() {
   }, [dispatch, idOrSlug])
 
   useEffect(() => {
-    if (!showToast) return undefined
-    const timer = window.setTimeout(() => setShowToast(false), 3000)
+    if (!cartFeedback) return undefined
+    const timer = window.setTimeout(() => setCartFeedback(''), 3000)
     return () => window.clearTimeout(timer)
-  }, [showToast])
+  }, [cartFeedback])
 
   if (detailsLoading) {
     return (
@@ -64,6 +68,21 @@ function ProductDetailsPage() {
   const useFallbackImage = (event) => {
     event.currentTarget.onerror = null
     event.currentTarget.src = fallbackImage
+  }
+
+  const handleAddToCart = async () => {
+    if (!isAuthenticated) {
+      navigate('/login')
+      return
+    }
+
+    setCartFeedback('')
+    try {
+      await dispatch(addToCart({ productId: product._id, quantity })).unwrap()
+      setCartFeedback('Added to Cart')
+    } catch {
+      setCartFeedback('')
+    }
   }
 
   return (
@@ -181,20 +200,25 @@ function ProductDetailsPage() {
             </div>
             <button
               type="button"
-              disabled={!inStock}
-              onClick={() => setShowToast(true)}
+              disabled={!inStock || cartUpdating}
+              onClick={handleAddToCart}
               className="inline-flex min-w-48 flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-6 py-3 font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300"
             >
-              <ShoppingBag size={18} aria-hidden="true" />
-              Add to Cart
+              {cartUpdating
+                ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+                : <ShoppingBag size={18} aria-hidden="true" />}
+              {cartUpdating ? 'Adding...' : 'Add to Cart'}
             </button>
           </div>
+          {cartError && (
+            <p role="alert" className="mt-3 text-sm text-rose-700">{cartError}</p>
+          )}
         </section>
       </div>
 
-      {showToast && (
+      {cartFeedback && (
         <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-medium text-white shadow-xl">
-          Cart module coming next!
+          {cartFeedback}
         </div>
       )}
     </div>

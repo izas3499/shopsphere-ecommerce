@@ -1,16 +1,17 @@
 import { useDispatch, useSelector } from 'react-redux'
+import { ShoppingCart } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { logoutUser } from '../features/auth/authSlice'
 
 const navigationLinks = [
   { label: 'Home', to: '/' },
   { label: 'Products', to: '/products' },
-  { label: 'Cart', to: '/cart' },
 ]
 
 function Navbar() {
   const dispatch = useDispatch()
   const { user, isAuthenticated } = useSelector((state) => state.auth)
+  const totalItems = useSelector((state) => state.cart.totalItems)
 
   return (
     <header className="border-b border-slate-200 bg-white">
@@ -40,6 +41,27 @@ function Navbar() {
                 </NavLink>
               </li>
             ))}
+            <li>
+              <NavLink
+                to="/cart"
+                aria-label={`Shopping cart${totalItems > 0 ? `, ${totalItems} items` : ''}`}
+                className={({ isActive }) =>
+                  `relative inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-emerald-50 text-emerald-800'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                  }`
+                }
+              >
+                <ShoppingCart size={19} aria-hidden="true" />
+                <span className="sr-only">Cart</span>
+                {totalItems > 0 && (
+                  <span className="absolute -right-1 -top-1 flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-bold leading-5 text-white">
+                    {totalItems}
+                  </span>
+                )}
+              </NavLink>
+            </li>
             {!isAuthenticated ? (
               <>
                 <li>
