@@ -9,6 +9,8 @@ const errorMiddleware = require('./middlewares/error.middleware');
 const ApiError = require('./utils/ApiError');
 const ApiResponse = require('./utils/ApiResponse');
 const authRoutes = require('./modules/auth/auth.routes');
+const categoryRoutes = require('./modules/categories/category.routes');
+const productRoutes = require('./modules/products/product.routes');
 
 const app = express();
 
@@ -32,6 +34,8 @@ app.get('/api/v1/health', (req, res) => {
 });
 
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/categories', categoryRoutes);
+app.use('/api/v1/products', productRoutes);
 
 app.use((req, res, next) => {
   next(new ApiError(404, `Route not found: ${req.originalUrl}`));
