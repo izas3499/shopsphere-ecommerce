@@ -12,6 +12,7 @@ const authRoutes = require('./modules/auth/auth.routes');
 const categoryRoutes = require('./modules/categories/category.routes');
 const productRoutes = require('./modules/products/product.routes');
 const cartRoutes = require('./modules/cart/cart.routes');
+const orderRoutes = require('./modules/orders/order.routes');
 
 const app = express();
 
@@ -38,6 +39,7 @@ app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/categories', categoryRoutes);
 app.use('/api/v1/products', productRoutes);
 app.use('/api/v1/cart', cartRoutes);
+app.use('/api/v1/orders', orderRoutes);
 
 app.use((req, res, next) => {
   next(new ApiError(404, `Route not found: ${req.originalUrl}`));
