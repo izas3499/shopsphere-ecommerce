@@ -93,7 +93,9 @@ const applyCart = (state, cart) => {
 const cartSlice = createSlice({
   name: 'cart',
   initialState,
-  reducers: {},
+  reducers: {
+    resetCartState: () => initialState,
+  },
   extraReducers: (builder) => {
     builder
       .addCase(fetchCart.pending, (state) => {
@@ -160,4 +162,5 @@ const cartSlice = createSlice({
   },
 })
 
+export const { resetCartState } = cartSlice.actions
 export default cartSlice.reducer

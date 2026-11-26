@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
 import { ArrowLeft, LoaderCircle, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { clearCart, removeCartItem, updateCartItem } from '../features/cart/cartSlice'
 import formatCurrency from '../utils/formatCurrency'
 
@@ -9,14 +8,8 @@ const fallbackImage = 'https://placehold.co/240x240/f1f5f9/64748b?text=Image+una
 
 function CartPage() {
   const dispatch = useDispatch()
+  const navigate = useNavigate()
   const { items, totalItems, subtotal, loading, updating, error } = useSelector((state) => state.cart)
-  const [checkoutMessage, setCheckoutMessage] = useState('')
-
-  useEffect(() => {
-    if (!checkoutMessage) return undefined
-    const timer = window.setTimeout(() => setCheckoutMessage(''), 3500)
-    return () => window.clearTimeout(timer)
-  }, [checkoutMessage])
 
   const handleImageError = (event) => {
     event.currentTarget.onerror = null
@@ -93,12 +86,6 @@ function CartPage() {
           {error}
         </p>
       )}
-      {checkoutMessage && (
-        <p role="status" className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          {checkoutMessage}
-        </p>
-      )}
-
       <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section aria-label="Cart items" className="space-y-4">
           {items.map((item) => {
@@ -227,7 +214,7 @@ function CartPage() {
           <button
             type="button"
             disabled={updating}
-            onClick={() => setCheckoutMessage('Checkout & Razorpay module coming next!')}
+            onClick={() => navigate('/checkout')}
             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {updating

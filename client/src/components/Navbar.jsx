@@ -87,6 +87,20 @@ function Navbar() {
               <>
                 <li>
                   <NavLink
+                    to="/orders"
+                    className={({ isActive }) =>
+                      `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      }`
+                    }
+                  >
+                    My Orders
+                  </NavLink>
+                </li>
+                <li>
+                  <NavLink
                     to="/profile"
                     className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
                   >

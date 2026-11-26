@@ -14,6 +14,9 @@ import ProductsPage from './pages/ProductsPage'
 import ProductDetailsPage from './pages/ProductDetailsPage'
 import CartPage from './pages/CartPage'
 import { fetchCart } from './features/cart/cartSlice'
+import CheckoutPage from './pages/CheckoutPage'
+import MyOrdersPage from './pages/MyOrdersPage'
+import OrderDetailsPage from './pages/OrderDetailsPage'
 
 function App() {
   const dispatch = useDispatch()
@@ -40,6 +43,9 @@ function App() {
         <Route element={<ProtectedRoute />}>
           <Route path="profile" element={<ProfilePage />} />
           <Route path="cart" element={<CartPage />} />
+          <Route path="checkout" element={<CheckoutPage />} />
+          <Route path="orders" element={<MyOrdersPage />} />
+          <Route path="orders/:id" element={<OrderDetailsPage />} />
         </Route>
         <Route element={<ProtectedRoute adminOnly />}>
           <Route path="admin" element={<AdminDashboardPage />} />
