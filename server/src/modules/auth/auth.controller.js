@@ -2,15 +2,19 @@ const asyncHandler = require('../../utils/asyncHandler');
 const ApiResponse = require('../../utils/ApiResponse');
 const authService = require('./auth.service');
 
-const cookieOptions = {
+const isProduction = process.env.NODE_ENV === 'production';
+
+const baseCookieOptions = {
   httpOnly: true,
-  sameSite: 'lax',
-  secure: process.env.NODE_ENV === 'production',
-  maxAge: 7 * 24 * 60 * 60 * 1000,
+  sameSite: isProduction ? 'none' : 'lax',
+  secure: isProduction,
 };
 
 const setTokenCookie = (res, token) => {
-  res.cookie('token', token, cookieOptions);
+  res.cookie('token', token, {
+    ...baseCookieOptions,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
 };
 
 const register = asyncHandler(async (req, res) => {
@@ -32,11 +36,7 @@ const login = asyncHandler(async (req, res) => {
 });
 
 const logout = asyncHandler(async (req, res) => {
-  res.clearCookie('token', {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-  });
+  res.clearCookie('token', baseCookieOptions);
 
   res.status(200).json(
     new ApiResponse(200, null, 'Logout successful'),
