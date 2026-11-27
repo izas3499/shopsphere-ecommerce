@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'
+import { Link, useSearchParams } from 'react-router-dom'
 import ProductCard from '../components/ProductCard'
 import { fetchCategories, fetchProducts } from '../features/products/productsSlice'
 
@@ -14,9 +15,27 @@ const initialFilters = {
 
 function ProductsPage() {
   const dispatch = useDispatch()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const searchQuery = searchParams.get('search') || ''
+  const categoryQuery = searchParams.get('category') || ''
   const { items, pagination, categories, loading, error } = useSelector((state) => state.products)
-  const [filters, setFilters] = useState(initialFilters)
-  const [page, setPage] = useState(1)
+  const filterContext = JSON.stringify([searchQuery, categoryQuery])
+  const [catalogState, setCatalogState] = useState(() => ({
+    context: filterContext,
+    filters: { ...initialFilters, search: searchQuery, category: categoryQuery },
+    page: 1,
+  }))
+  const currentCatalogState = useMemo(
+    () => (catalogState.context === filterContext
+      ? catalogState
+      : {
+        context: filterContext,
+        filters: { ...initialFilters, search: searchQuery, category: categoryQuery },
+        page: 1,
+      }),
+    [catalogState, filterContext, searchQuery, categoryQuery],
+  )
+  const { filters, page } = currentCatalogState
 
   useEffect(() => {
     dispatch(fetchCategories())
@@ -37,33 +56,60 @@ function ProductsPage() {
   }, [dispatch, filters, page])
 
   const updateFilter = (key, value) => {
-    setFilters((current) => ({ ...current, [key]: value }))
-    setPage(1)
+    setCatalogState((current) => {
+      const base = current.context === filterContext ? current : currentCatalogState
+      return {
+        ...base,
+        filters: { ...base.filters, [key]: value },
+        page: 1,
+      }
+    })
+  }
+
+  const updatePage = (valueOrUpdater) => {
+    setCatalogState((current) => {
+      const base = current.context === filterContext ? current : currentCatalogState
+      return {
+        ...base,
+        page: typeof valueOrUpdater === 'function'
+          ? valueOrUpdater(base.page)
+          : valueOrUpdater,
+      }
+    })
   }
 
   const clearFilters = () => {
-    setFilters(initialFilters)
-    setPage(1)
+    setCatalogState({
+      context: filterContext,
+      filters: { ...initialFilters },
+      page: 1,
+    })
+    if (searchQuery || categoryQuery) setSearchParams({})
   }
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
       <header className="mb-8">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-indigo-700">
           The ShopSphere collection
         </p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
           Shop all products
         </h1>
         <p className="mt-3 max-w-2xl text-slate-600">
           Find thoughtful picks for your home, wardrobe, work, and everyday life.
         </p>
+        {(searchQuery || categoryQuery) && (
+          <Link to="/products" className="mt-3 inline-flex text-sm font-semibold text-indigo-700 hover:text-indigo-900">
+            Clear search and category
+          </Link>
+        )}
       </header>
 
       <div className="grid gap-8 lg:grid-cols-[240px_minmax(0,1fr)]">
         <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal size={18} className="text-emerald-700" aria-hidden="true" />
+            <SlidersHorizontal size={18} className="text-indigo-700" aria-hidden="true" />
             <h2 className="font-bold text-slate-900">Filters</h2>
           </div>
 
@@ -77,7 +123,7 @@ function ProductsPage() {
                   value=""
                   checked={!filters.category}
                   onChange={() => updateFilter('category', '')}
-                  className="accent-emerald-700"
+                  className="accent-indigo-600"
                 />
                 All categories
               </label>
@@ -89,7 +135,7 @@ function ProductsPage() {
                     value={category._id}
                     checked={filters.category === category._id}
                     onChange={() => updateFilter('category', category._id)}
-                    className="accent-emerald-700"
+                    className="accent-indigo-600"
                   />
                   {category.name}
                 </label>
@@ -108,7 +154,7 @@ function ProductsPage() {
                   placeholder="Min"
                   value={filters.minPrice}
                   onChange={(event) => updateFilter('minPrice', event.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
                 />
               </label>
               <label>
@@ -119,7 +165,7 @@ function ProductsPage() {
                   placeholder="Max"
                   value={filters.maxPrice}
                   onChange={(event) => updateFilter('maxPrice', event.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
                 />
               </label>
             </div>
@@ -128,7 +174,7 @@ function ProductsPage() {
           <button
             type="button"
             onClick={clearFilters}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-700 transition hover:border-slate-400 hover:bg-slate-50"
           >
             <X size={15} aria-hidden="true" />
             Clear filters
@@ -145,7 +191,7 @@ function ProductsPage() {
                 placeholder="Search products..."
                 value={filters.search}
                 onChange={(event) => updateFilter('search', event.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
               />
             </label>
             <label className="flex items-center gap-2 text-sm text-slate-600">
@@ -153,7 +199,7 @@ function ProductsPage() {
               <select
                 value={filters.sort}
                 onChange={(event) => updateFilter('sort', event.target.value)}
-                className="min-w-40 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                className="min-w-40 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
               >
                 <option value="newest">Newest</option>
                 <option value="price_asc">Price: Low to high</option>
@@ -198,7 +244,7 @@ function ProductsPage() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => setPage((current) => Math.max(1, current - 1))}
+                    onClick={() => updatePage((current) => Math.max(1, current - 1))}
                     disabled={page <= 1}
                     className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -206,7 +252,7 @@ function ProductsPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPage((current) => Math.min(pagination.pages, current + 1))}
+                    onClick={() => updatePage((current) => Math.min(pagination.pages, current + 1))}
                     disabled={page >= pagination.pages}
                     className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -222,7 +268,7 @@ function ProductsPage() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="mt-5 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800"
+                className="mt-5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700"
               >
                 Clear filters
               </button>

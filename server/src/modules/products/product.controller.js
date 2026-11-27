@@ -1,6 +1,33 @@
 const asyncHandler = require('../../utils/asyncHandler');
 const ApiResponse = require('../../utils/ApiResponse');
+const cloudinary = require('../../config/cloudinary');
 const productService = require('./product.service');
+
+const uploadProductImage = asyncHandler(async (req, res) => {
+  const result = await new Promise((resolve, reject) => {
+    cloudinary.uploader.upload_stream(
+      { folder: 'shopsphere/products' },
+      (error, uploadedImage) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+
+        if (!uploadedImage?.secure_url || !uploadedImage.public_id) {
+          reject(new Error('Cloudinary returned an incomplete image upload response.'));
+          return;
+        }
+
+        resolve(uploadedImage);
+      },
+    ).end(req.file.buffer);
+  });
+
+  res.status(200).json(new ApiResponse(200, {
+    url: result.secure_url,
+    publicId: result.public_id,
+  }, 'Image uploaded successfully'));
+});
 
 const getProducts = asyncHandler(async (req, res) => {
   const result = await productService.getProducts(req.query);
@@ -28,6 +55,7 @@ const deleteProduct = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  uploadProductImage,
   getProducts,
   getProductByIdOrSlug,
   createProduct,

@@ -72,14 +72,14 @@ function RegisterPage() {
                 value={form[fieldName]}
                 onChange={handleChange}
                 autoComplete={autoComplete}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
               />
             </label>
           ))}
           <button
             type="submit"
             disabled={authActionLoading}
-            className="flex w-full items-center justify-center rounded-lg bg-emerald-700 px-4 py-3 font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {authActionLoading ? 'Creating account...' : 'Create account'}
           </button>
@@ -87,7 +87,7 @@ function RegisterPage() {
 
         <p className="mt-6 text-center text-sm text-slate-600">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-emerald-700 hover:text-emerald-800">
+          <Link to="/login" className="font-semibold text-indigo-700 hover:text-indigo-900">
             Sign in
           </Link>
         </p>

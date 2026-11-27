@@ -34,7 +34,7 @@ function CheckoutPage() {
   if (cartLoading && items.length === 0) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center" role="status">
-        <LoaderCircle size={32} className="animate-spin text-emerald-700" aria-hidden="true" />
+        <LoaderCircle size={32} className="animate-spin text-indigo-600" aria-hidden="true" />
         <span className="sr-only">Loading your cart</span>
       </div>
     )
@@ -74,11 +74,12 @@ function CheckoutPage() {
   return (
     <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
       <div className="mb-8">
-        <Link to="/cart" className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800">
+        <Link to="/cart" className="inline-flex items-center gap-2 text-sm font-bold text-indigo-700 hover:text-indigo-900">
           <ArrowLeft size={16} aria-hidden="true" />
           Back to cart
         </Link>
-        <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">Checkout</h1>
+        <p className="mt-5 text-xs font-bold uppercase tracking-[0.18em] text-indigo-700">Almost yours</p>
+        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-950">Checkout</h1>
       </div>
 
       <form onSubmit={handleSubmit} className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -98,7 +99,7 @@ function CheckoutPage() {
                     onChange={handleAddressChange}
                     autoComplete={autoComplete}
                     required
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
                   />
                 </label>
               ))}
@@ -112,7 +113,7 @@ function CheckoutPage() {
               <select
                 value={paymentMethod}
                 onChange={(event) => setPaymentMethod(event.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
               >
                 <option value="COD">Cash on Delivery (COD)</option>
                 <option value="RAZORPAY" disabled>Online Payment (Coming Next)</option>
@@ -121,7 +122,7 @@ function CheckoutPage() {
           </section>
         </div>
 
-        <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-6">
+        <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
           <h2 className="text-lg font-bold text-slate-900">Order Summary</h2>
           <ul className="mt-4 max-h-72 space-y-4 overflow-y-auto border-b border-slate-200 pb-4">
             {items.map((item) => {
@@ -165,7 +166,7 @@ function CheckoutPage() {
           <button
             type="submit"
             disabled={placingOrder || items.length === 0}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-bold text-white shadow-lg shadow-indigo-600/15 transition hover:-translate-y-0.5 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none"
           >
             {placingOrder
               ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />

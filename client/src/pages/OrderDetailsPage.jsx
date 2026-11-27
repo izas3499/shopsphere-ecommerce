@@ -43,7 +43,7 @@ function OrderDetailsPage() {
       <div className="mx-auto max-w-3xl px-5 py-20 text-center">
         <h1 className="text-2xl font-bold text-slate-900">Order unavailable</h1>
         <p role="alert" className="mt-3 text-slate-600">{error || 'Order not found.'}</p>
-        <Link to="/orders" className="mt-6 inline-flex items-center gap-2 font-semibold text-emerald-700 hover:text-emerald-800">
+        <Link to="/orders" className="mt-6 inline-flex items-center gap-2 font-semibold text-indigo-700 hover:text-indigo-900">
           <ArrowLeft size={17} aria-hidden="true" />
           Back to my orders
         </Link>
@@ -57,7 +57,7 @@ function OrderDetailsPage() {
   return (
     <div className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <Link to="/orders" className="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800">
+        <Link to="/orders" className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-700 hover:text-indigo-900">
           <ArrowLeft size={16} aria-hidden="true" />
           My Orders
         </Link>
@@ -66,15 +66,15 @@ function OrderDetailsPage() {
         </span>
       </div>
 
-      <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 sm:p-7">
+      <section className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 to-white p-5 shadow-sm sm:p-7">
         <div className="flex items-start gap-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-emerald-700">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-white text-indigo-700 shadow-sm">
             <BadgeCheck size={25} aria-hidden="true" />
           </span>
           <div>
-            <h1 className="text-xl font-bold text-emerald-950 sm:text-2xl">Your order has been received</h1>
-            <p className="mt-1 text-sm text-emerald-900/80">Thank you for shopping with ShopSphere.</p>
-            <p className="mt-3 text-sm font-semibold text-emerald-950">
+            <h1 className="text-xl font-bold text-slate-950 sm:text-2xl">Your order has been received</h1>
+            <p className="mt-1 text-sm text-slate-600">Thank you for shopping with ShopSphere.</p>
+            <p className="mt-3 text-sm font-semibold text-indigo-900">
               Order number: {order.orderNumber}
             </p>
           </div>
@@ -131,7 +131,7 @@ function OrderDetailsPage() {
           </section>
         </div>
 
-        <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:sticky sm:top-24 sm:p-6">
           <h2 className="text-lg font-bold text-slate-900">Price Details</h2>
           <p className="mt-1 text-sm text-slate-500">Payment method: {order.paymentMethod}</p>
           <dl className="mt-5 space-y-4 text-sm">

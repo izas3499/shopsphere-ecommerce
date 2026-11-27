@@ -86,7 +86,7 @@ function ProductDetailsPage() {
       <div className="mx-auto max-w-3xl px-5 py-20 text-center">
         <h1 className="text-2xl font-bold text-slate-900">Product unavailable</h1>
         <p role="alert" className="mt-3 text-slate-600">{error || 'Product not found.'}</p>
-        <Link to="/products" className="mt-6 inline-flex items-center gap-2 font-semibold text-emerald-700 hover:text-emerald-800">
+        <Link to="/products" className="mt-6 inline-flex items-center gap-2 font-semibold text-indigo-700 hover:text-indigo-800">
           <ArrowLeft size={17} aria-hidden="true" />
           Back to products
         </Link>
@@ -101,6 +101,18 @@ function ProductDetailsPage() {
     ? Math.round(((product.price - product.discountPrice) / product.price) * 100)
     : 0
   const inStock = product.stock > 0
+  const stockMessage = !inStock
+    ? 'Out of stock'
+    : product.stock <= 5
+      ? `Only ${product.stock} left in stock`
+      : `${product.stock} available`
+  const displayedRating = Number(product.ratingsAverage || 0)
+  const displayedReviewCount = Number(product.numReviews || 0)
+  const ratingCountForSummary = displayedReviewCount || reviews.length
+  const ratingDistribution = [5, 4, 3, 2, 1].map((rating) => ({
+    rating,
+    count: reviews.filter((review) => Number(review.rating) === rating).length,
+  }))
 
   const useFallbackImage = (event) => {
     event.currentTarget.onerror = null
@@ -154,9 +166,9 @@ function ProductDetailsPage() {
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
       <nav aria-label="Breadcrumb" className="mb-7 flex flex-wrap items-center gap-2 text-sm text-slate-500">
-        <Link to="/" className="hover:text-emerald-700">Home</Link>
+        <Link to="/" className="transition-colors hover:text-indigo-700">Home</Link>
         <ChevronRight size={15} aria-hidden="true" />
-        <Link to="/products" className="hover:text-emerald-700">Products</Link>
+        <Link to="/products" className="transition-colors hover:text-indigo-700">Products</Link>
         {product.category?.name && (
           <>
             <ChevronRight size={15} aria-hidden="true" />
@@ -166,8 +178,8 @@ function ProductDetailsPage() {
       </nav>
 
       <div className="grid gap-9 lg:grid-cols-2 lg:gap-14">
-        <div>
-          <div className="overflow-hidden rounded-2xl bg-white">
+        <div className="self-start lg:sticky lg:top-24">
+          <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
             <img
               src={currentImage}
               alt={product.name}
@@ -184,7 +196,7 @@ function ProductDetailsPage() {
                   onClick={() => setSelection({ identifier: idOrSlug, activeImage: index, quantity })}
                   aria-label={`View product image ${index + 1}`}
                   aria-pressed={activeImage === index}
-                  className={`size-20 shrink-0 overflow-hidden rounded-xl border-2 ${activeImage === index ? 'border-emerald-700' : 'border-transparent'}`}
+                  className={`size-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${activeImage === index ? 'border-indigo-600 ring-2 ring-indigo-100' : 'border-transparent'}`}
                 >
                   <img
                     src={image.url || fallbackImage}
@@ -200,7 +212,7 @@ function ProductDetailsPage() {
 
         <section className="py-2">
           {product.category?.name && (
-            <p className="text-sm font-semibold uppercase tracking-wider text-emerald-700">
+            <p className="text-sm font-bold uppercase tracking-wider text-indigo-700">
               {product.category.name}
             </p>
           )}
@@ -209,47 +221,59 @@ function ProductDetailsPage() {
               {product.brand}
             </p>
           )}
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
             {product.name}
           </h1>
 
-          <div className="mt-4 flex items-center gap-2 text-sm text-slate-600">
+          <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-slate-600">
             <Star size={17} className="fill-amber-400 text-amber-400" aria-hidden="true" />
             <span className="font-semibold text-slate-900">
-              {Number(product.ratingsAverage || 0).toFixed(1)}
+              {displayedRating.toFixed(1)}
             </span>
-            <span>({product.numReviews || 0} reviews)</span>
+            <span>({displayedReviewCount} reviews)</span>
+            <a href="#customer-reviews-heading" className="ml-1 font-semibold text-indigo-700 underline decoration-indigo-200 underline-offset-4 hover:text-indigo-900">
+              Read reviews
+            </a>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <span className={`text-3xl font-bold ${isDiscounted ? 'text-emerald-700' : 'text-slate-900'}`}>
-              {formatCurrency(isDiscounted ? product.discountPrice : product.price)}
-            </span>
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
+              <span className={`text-3xl font-extrabold ${isDiscounted ? 'text-indigo-700' : 'text-slate-950'}`}>
+                {formatCurrency(isDiscounted ? product.discountPrice : product.price)}
+              </span>
+              {isDiscounted && (
+                <>
+                  <span className="text-base text-slate-400 line-through">{formatCurrency(product.price)}</span>
+                  <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-extrabold text-rose-700">
+                    {discountPercent}% OFF
+                  </span>
+                </>
+              )}
+            </div>
             {isDiscounted && (
-              <>
-                <span className="text-lg text-slate-500 line-through">{formatCurrency(product.price)}</span>
-                <span className="rounded-full bg-rose-100 px-3 py-1 text-sm font-bold text-rose-700">
-                  {discountPercent}% off
-                </span>
-              </>
+              <p className="mt-2 text-sm font-medium text-slate-600">
+                You save <span className="font-bold text-indigo-700">{formatCurrency(product.price - product.discountPrice)}</span> on this item.
+              </p>
             )}
           </div>
 
           <p className="mt-6 whitespace-pre-line leading-7 text-slate-600">{product.description}</p>
 
-          <div className={`mt-6 flex items-center gap-2 text-sm font-semibold ${inStock ? 'text-emerald-700' : 'text-rose-700'}`}>
-            <span className={`size-2.5 rounded-full ${inStock ? 'bg-emerald-500' : 'bg-rose-500'}`} aria-hidden="true" />
-            {inStock ? `${product.stock} in stock` : 'Out of stock'}
+          <div className={`mt-6 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold ${
+            !inStock ? 'bg-rose-50 text-rose-700' : product.stock <= 5 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800'
+          }`}>
+            <span className={`size-2 rounded-full ${!inStock ? 'bg-rose-500' : product.stock <= 5 ? 'bg-amber-500' : 'bg-emerald-500'}`} aria-hidden="true" />
+            {stockMessage}
           </div>
 
-          <div className="mt-7 flex flex-wrap items-center gap-4">
-            <div className="flex items-center rounded-lg border border-slate-300 bg-white">
+          <div className="mt-7 flex flex-wrap items-center gap-3 sm:flex-nowrap">
+            <div className="flex h-12 items-center rounded-xl border border-slate-300 bg-white shadow-sm">
               <button
                 type="button"
                 onClick={() => setSelection({ identifier: idOrSlug, activeImage, quantity: Math.max(1, quantity - 1) })}
                 disabled={!inStock || quantity <= 1}
                 aria-label="Decrease quantity"
-                className="p-3 text-slate-700 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="p-3 text-slate-700 transition hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Minus size={16} aria-hidden="true" />
               </button>
@@ -259,7 +283,7 @@ function ProductDetailsPage() {
                 onClick={() => setSelection({ identifier: idOrSlug, activeImage, quantity: Math.min(product.stock, quantity + 1) })}
                 disabled={!inStock || quantity >= product.stock}
                 aria-label="Increase quantity"
-                className="p-3 text-slate-700 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="p-3 text-slate-700 transition hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus size={16} aria-hidden="true" />
               </button>
@@ -268,7 +292,7 @@ function ProductDetailsPage() {
               type="button"
               disabled={!inStock || cartUpdating}
               onClick={handleAddToCart}
-              className="inline-flex min-w-48 flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-6 py-3 font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+              className="inline-flex min-h-12 min-w-48 flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 font-bold text-white shadow-lg shadow-indigo-600/15 transition hover:-translate-y-0.5 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             >
               {cartUpdating
                 ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
@@ -284,14 +308,44 @@ function ProductDetailsPage() {
 
       <section aria-labelledby="customer-reviews-heading" className="mt-14 border-t border-slate-200 pt-10">
         <div className="mb-7">
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-700">What customers think</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-indigo-700">What customers think</p>
           <h2 id="customer-reviews-heading" className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             Customer Reviews &amp; Ratings
           </h2>
         </div>
 
+        {!reviewsLoading && (
+          <div className="mb-7 grid gap-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-[200px_minmax(0,1fr)] sm:items-center sm:p-6">
+            <div className="text-center sm:border-r sm:border-slate-100 sm:pr-6">
+              <p className="text-4xl font-extrabold tracking-tight text-slate-950">{displayedRating.toFixed(1)}</p>
+              <div className="mt-2 flex justify-center gap-0.5" aria-label={`${displayedRating.toFixed(1)} out of 5 stars`}>
+                {[1, 2, 3, 4, 5].map((rating) => (
+                  <Star key={rating} size={16} className={displayedRating >= rating ? 'fill-amber-400 text-amber-400' : 'text-slate-300'} aria-hidden="true" />
+                ))}
+              </div>
+              <p className="mt-2 text-xs font-medium text-slate-500">
+                Based on {ratingCountForSummary} {ratingCountForSummary === 1 ? 'review' : 'reviews'}
+              </p>
+            </div>
+            <div className="space-y-2.5">
+              {ratingDistribution.map(({ rating, count }) => {
+                const percentage = reviews.length ? (count / reviews.length) * 100 : 0
+                return (
+                  <div key={rating} className="grid grid-cols-[32px_minmax(0,1fr)_28px] items-center gap-3 text-xs text-slate-500">
+                    <span className="inline-flex items-center gap-1">{rating}<Star size={12} className="fill-amber-400 text-amber-400" aria-hidden="true" /></span>
+                    <span className="h-2 overflow-hidden rounded-full bg-slate-100">
+                      <span className="block h-full rounded-full bg-amber-400 transition-[width]" style={{ width: `${percentage}%` }} />
+                    </span>
+                    <span className="text-right tabular-nums">{count}</span>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="grid items-start gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
             {isAuthenticated ? (
               <>
                 <h3 className="text-lg font-bold text-slate-900">Write a review</h3>
@@ -334,7 +388,7 @@ function ProductDetailsPage() {
                     maxLength={500}
                     rows={5}
                     placeholder="What did you like or dislike?"
-                    className="mt-2 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                    className="mt-2 w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
                   />
                   <p className="mt-1 text-right text-xs text-slate-500">{reviewComment.length}/500</p>
 
@@ -347,7 +401,7 @@ function ProductDetailsPage() {
                   <button
                     type="submit"
                     disabled={reviewSubmitting || !reviewRating || !reviewComment.trim()}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {reviewSubmitting && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
                     {reviewSubmitting ? 'Submitting...' : 'Submit Review'}
@@ -358,7 +412,7 @@ function ProductDetailsPage() {
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Have you tried this product?</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  <Link to="/login" className="font-semibold text-emerald-700 hover:text-emerald-800">
+                  <Link to="/login" className="font-semibold text-indigo-700 hover:text-indigo-900">
                     Log in to write a review
                   </Link>
                 </p>
@@ -387,19 +441,25 @@ function ProductDetailsPage() {
                 {reviews.map((review) => {
                   const canDelete = user?._id === review.user?._id || user?.role === 'admin'
                   const isDeleting = reviewDeletingIds.includes(review._id)
+                  const reviewAuthor = review.user?.name || 'Customer'
                   return (
-                    <article key={review._id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <article key={review._id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-100 sm:p-6">
                       <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div>
-                          <p className="font-semibold text-slate-900">{review.user?.name || 'Customer'}</p>
-                          <p className="mt-1 text-xs text-slate-500">{formatReviewDate(review.createdAt)}</p>
+                        <div className="flex items-center gap-3">
+                          <span className="flex size-10 items-center justify-center rounded-full bg-indigo-50 text-sm font-bold text-indigo-700" aria-hidden="true">
+                            {reviewAuthor.charAt(0).toUpperCase()}
+                          </span>
+                          <div>
+                            <p className="font-semibold text-slate-900">{reviewAuthor}</p>
+                            <p className="mt-1 text-xs text-slate-500">{formatReviewDate(review.createdAt)}</p>
+                          </div>
                         </div>
                         {canDelete && (
                           <button
                             type="button"
                             onClick={() => handleReviewDelete(review._id)}
                             disabled={isDeleting}
-                            aria-label="Delete review"
+                            aria-label={`Delete review by ${reviewAuthor}`}
                             className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {isDeleting

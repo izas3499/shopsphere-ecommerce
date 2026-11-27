@@ -23,8 +23,8 @@ function MyOrdersPage() {
   return (
     <div className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">
       <div className="mb-8">
-        <p className="text-sm font-semibold uppercase tracking-widest text-emerald-700">Your ShopSphere account</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">My Orders</h1>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-indigo-700">Your ShopSphere account</p>
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">My Orders</h1>
       </div>
 
       {error && (
@@ -80,7 +80,7 @@ function MyOrdersPage() {
 
                 <Link
                   to={`/orders/${order._id}`}
-                  className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 hover:text-emerald-800"
+                  className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-indigo-700 hover:text-indigo-900"
                 >
                   View order details
                   <ArrowRight size={16} aria-hidden="true" />
@@ -91,10 +91,12 @@ function MyOrdersPage() {
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-          <PackageCheck size={32} className="mx-auto text-slate-400" aria-hidden="true" />
+          <span className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+            <PackageCheck size={27} aria-hidden="true" />
+          </span>
           <h2 className="mt-4 text-lg font-bold text-slate-900">No orders yet</h2>
           <p className="mt-2 text-sm text-slate-600">Your order history will show up here.</p>
-          <Link to="/products" className="mt-5 inline-flex rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800">
+          <Link to="/products" className="mt-5 inline-flex rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700">
             Browse products
           </Link>
         </div>

@@ -7,7 +7,7 @@ function ProtectedRoute({ adminOnly = false }) {
   if (loading) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center" role="status">
-        <span className="size-10 animate-spin rounded-full border-4 border-slate-200 border-t-emerald-700" />
+        <span className="size-10 animate-spin rounded-full border-4 border-slate-200 border-t-indigo-600" />
         <span className="sr-only">Loading</span>
       </div>
     )
