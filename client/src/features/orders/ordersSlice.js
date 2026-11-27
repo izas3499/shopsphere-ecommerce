@@ -42,6 +42,37 @@ export const fetchMyOrders = createAsyncThunk(
   },
 )
 
+export const fetchAllOrders = createAsyncThunk(
+  'orders/fetchAllOrders',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.get('/orders')
+      const orders = response.data?.data?.orders
+      if (!Array.isArray(orders)) {
+        return rejectWithValue('Invalid orders response')
+      }
+      return orders
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  },
+)
+
+export const updateOrderStatus = createAsyncThunk(
+  'orders/updateOrderStatus',
+  async ({ orderId, status }, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.patch(
+        `/orders/${encodeURIComponent(orderId)}/status`,
+        { status },
+      )
+      return getOrderFromResponse(response)
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  },
+)
+
 export const fetchOrderById = createAsyncThunk(
   'orders/fetchOrderById',
   async (orderId, { rejectWithValue }) => {
@@ -56,10 +87,14 @@ export const fetchOrderById = createAsyncThunk(
 
 const initialState = {
   myOrders: [],
+  allOrders: [],
   currentOrder: null,
   loading: false,
+  adminLoading: false,
+  updatingOrderIds: [],
   placingOrder: false,
   error: null,
+  adminError: null,
 }
 
 const ordersSlice = createSlice({
@@ -106,6 +141,44 @@ const ordersSlice = createSlice({
       .addCase(fetchOrderById.rejected, (state, action) => {
         state.loading = false
         state.error = action.payload
+      })
+      .addCase(fetchAllOrders.pending, (state) => {
+        state.adminLoading = true
+        state.adminError = null
+      })
+      .addCase(fetchAllOrders.fulfilled, (state, action) => {
+        state.adminLoading = false
+        state.allOrders = action.payload
+      })
+      .addCase(fetchAllOrders.rejected, (state, action) => {
+        state.adminLoading = false
+        state.adminError = action.payload
+      })
+      .addCase(updateOrderStatus.pending, (state, action) => {
+        state.adminError = null
+        state.updatingOrderIds.push(action.meta.arg.orderId)
+      })
+      .addCase(updateOrderStatus.fulfilled, (state, action) => {
+        state.updatingOrderIds = state.updatingOrderIds.filter(
+          (orderId) => orderId !== action.payload._id,
+        )
+        state.allOrders = state.allOrders.map((order) =>
+          order._id === action.payload._id
+            ? {
+              ...order,
+              ...action.payload,
+              user: action.payload.user && typeof action.payload.user === 'object'
+                ? action.payload.user
+                : order.user,
+            }
+            : order,
+        )
+      })
+      .addCase(updateOrderStatus.rejected, (state, action) => {
+        state.updatingOrderIds = state.updatingOrderIds.filter(
+          (orderId) => orderId !== action.meta.arg.orderId,
+        )
+        state.adminError = action.payload
       })
   },
 })

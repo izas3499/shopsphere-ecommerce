@@ -16,6 +16,42 @@ export const fetchProducts = createAsyncThunk(
   },
 )
 
+export const fetchAdminProducts = createAsyncThunk(
+  'products/fetchAdminProducts',
+  async (_, { rejectWithValue }) => {
+    try {
+      const pageSize = 100
+      const firstResponse = await axiosInstance.get('/products', {
+        params: { page: 1, limit: pageSize },
+      })
+      const firstPage = firstResponse.data?.data
+      if (!Array.isArray(firstPage?.products) || !firstPage.pagination) {
+        return rejectWithValue('Invalid products response')
+      }
+
+      const pageCount = Math.max(1, Number(firstPage.pagination.pages) || 1)
+      const remainingPages = await Promise.all(
+        Array.from({ length: pageCount - 1 }, (_, index) =>
+          axiosInstance.get('/products', {
+            params: { page: index + 2, limit: pageSize },
+          }),
+        ),
+      )
+      const products = [...firstPage.products]
+      for (const response of remainingPages) {
+        const pageProducts = response.data?.data?.products
+        if (!Array.isArray(pageProducts)) {
+          return rejectWithValue('Invalid products response')
+        }
+        products.push(...pageProducts)
+      }
+      return { products, pagination: firstPage.pagination }
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  },
+)
+
 export const fetchCategories = createAsyncThunk(
   'products/fetchCategories',
   async (_, { rejectWithValue }) => {
@@ -47,6 +83,53 @@ export const fetchProductByIdOrSlug = createAsyncThunk(
   },
 )
 
+const getProductFromResponse = (response) => {
+  const product = response.data?.data?.product
+  if (!product || typeof product !== 'object') {
+    throw new Error('Invalid product response')
+  }
+  return product
+}
+
+export const createProduct = createAsyncThunk(
+  'products/createProduct',
+  async (productData, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.post('/products', productData)
+      return getProductFromResponse(response)
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  },
+)
+
+export const updateProduct = createAsyncThunk(
+  'products/updateProduct',
+  async ({ id, productData }, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.put(
+        `/products/${encodeURIComponent(id)}`,
+        productData,
+      )
+      return getProductFromResponse(response)
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  },
+)
+
+export const deleteProduct = createAsyncThunk(
+  'products/deleteProduct',
+  async (id, { rejectWithValue }) => {
+    try {
+      await axiosInstance.delete(`/products/${encodeURIComponent(id)}`)
+      return id
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  },
+)
+
 const initialState = {
   items: [],
   pagination: { total: 0, page: 1, pages: 1, limit: 12 },
@@ -54,6 +137,8 @@ const initialState = {
   selectedProduct: null,
   loading: false,
   detailsLoading: false,
+  adminActionLoading: false,
+  adminActionError: null,
   error: null,
 }
 
@@ -73,6 +158,19 @@ const productsSlice = createSlice({
         state.pagination = action.payload.pagination
       })
       .addCase(fetchProducts.rejected, (state, action) => {
+        state.loading = false
+        state.error = action.payload
+      })
+      .addCase(fetchAdminProducts.pending, (state) => {
+        state.loading = true
+        state.error = null
+      })
+      .addCase(fetchAdminProducts.fulfilled, (state, action) => {
+        state.loading = false
+        state.items = action.payload.products
+        state.pagination = action.payload.pagination
+      })
+      .addCase(fetchAdminProducts.rejected, (state, action) => {
         state.loading = false
         state.error = action.payload
       })
@@ -97,6 +195,52 @@ const productsSlice = createSlice({
       .addCase(fetchProductByIdOrSlug.rejected, (state, action) => {
         state.detailsLoading = false
         state.error = action.payload
+      })
+      .addCase(createProduct.pending, (state) => {
+        state.adminActionLoading = true
+        state.adminActionError = null
+      })
+      .addCase(createProduct.fulfilled, (state, action) => {
+        state.adminActionLoading = false
+        state.items = [action.payload, ...state.items]
+        state.pagination.total += 1
+      })
+      .addCase(createProduct.rejected, (state, action) => {
+        state.adminActionLoading = false
+        state.adminActionError = action.payload
+      })
+      .addCase(updateProduct.pending, (state) => {
+        state.adminActionLoading = true
+        state.adminActionError = null
+      })
+      .addCase(updateProduct.fulfilled, (state, action) => {
+        state.adminActionLoading = false
+        state.items = state.items.map((product) =>
+          product._id === action.payload._id ? action.payload : product,
+        )
+        if (state.selectedProduct?._id === action.payload._id) {
+          state.selectedProduct = action.payload
+        }
+      })
+      .addCase(updateProduct.rejected, (state, action) => {
+        state.adminActionLoading = false
+        state.adminActionError = action.payload
+      })
+      .addCase(deleteProduct.pending, (state) => {
+        state.adminActionLoading = true
+        state.adminActionError = null
+      })
+      .addCase(deleteProduct.fulfilled, (state, action) => {
+        state.adminActionLoading = false
+        state.items = state.items.filter((product) => product._id !== action.payload)
+        state.pagination.total = Math.max(0, state.pagination.total - 1)
+        if (state.selectedProduct?._id === action.payload) {
+          state.selectedProduct = null
+        }
+      })
+      .addCase(deleteProduct.rejected, (state, action) => {
+        state.adminActionLoading = false
+        state.adminActionError = action.payload
       })
   },
 })
