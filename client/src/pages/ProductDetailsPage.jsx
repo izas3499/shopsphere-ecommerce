@@ -1,28 +1,65 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, ChevronRight, LoaderCircle, Minus, Plus, ShoppingBag, Star } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, ChevronRight, LoaderCircle, Minus, Plus, ShoppingBag, Star, Trash2 } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { addToCart } from '../features/cart/cartSlice'
-import { fetchProductByIdOrSlug } from '../features/products/productsSlice'
+import {
+  deleteProductReview,
+  fetchProductByIdOrSlug,
+  fetchProductReviews,
+  submitProductReview,
+} from '../features/products/productsSlice'
 import formatCurrency from '../utils/formatCurrency'
 
 const fallbackImage = 'https://placehold.co/900x900/f1f5f9/64748b?text=Image+unavailable'
+const reviewDateFormatter = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' })
+
+function formatReviewDate(value) {
+  if (!value) return 'Date unavailable'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : reviewDateFormatter.format(date)
+}
 
 function ProductDetailsPage() {
   const { idOrSlug } = useParams()
   const dispatch = useDispatch()
   const navigate = useNavigate()
-  const { selectedProduct: product, detailsLoading, error } = useSelector((state) => state.products)
-  const isAuthenticated = useSelector((state) => state.auth.isAuthenticated)
+  const {
+    selectedProduct: product,
+    detailsLoading,
+    error,
+    reviews,
+    reviewsLoading,
+    reviewsError,
+    reviewSubmitting,
+    reviewDeletingIds,
+    reviewActionError,
+  } = useSelector((state) => state.products)
+  const { user, isAuthenticated } = useSelector((state) => state.auth)
   const { updating: cartUpdating, error: cartError } = useSelector((state) => state.cart)
   const [selection, setSelection] = useState({ identifier: idOrSlug, activeImage: 0, quantity: 1 })
   const [cartFeedback, setCartFeedback] = useState('')
+  const [reviewRating, setReviewRating] = useState(0)
+  const [hoveredRating, setHoveredRating] = useState(0)
+  const [reviewComment, setReviewComment] = useState('')
+  const reviewsProductId = useRef(null)
   const activeImage = selection.identifier === idOrSlug ? selection.activeImage : 0
   const quantity = selection.identifier === idOrSlug ? selection.quantity : 1
+  const productId = product?._id
 
   useEffect(() => {
     dispatch(fetchProductByIdOrSlug(idOrSlug))
   }, [dispatch, idOrSlug])
+
+  useEffect(() => {
+    if (productId && reviewsProductId.current !== productId) {
+      reviewsProductId.current = productId
+      dispatch(fetchProductReviews(productId))
+      setReviewRating(0)
+      setHoveredRating(0)
+      setReviewComment('')
+    }
+  }, [dispatch, productId])
 
   useEffect(() => {
     if (!cartFeedback) return undefined
@@ -82,6 +119,35 @@ function ProductDetailsPage() {
       setCartFeedback('Added to Cart')
     } catch {
       setCartFeedback('')
+    }
+  }
+
+  const refreshProductReviewData = () => {
+    dispatch(fetchProductByIdOrSlug(idOrSlug))
+    dispatch(fetchProductReviews(product._id))
+  }
+
+  const handleReviewSubmit = async (event) => {
+    event.preventDefault()
+    if (!reviewRating || !reviewComment.trim()) return
+
+    const result = await dispatch(submitProductReview({
+      productId: product._id,
+      rating: reviewRating,
+      comment: reviewComment.trim(),
+    }))
+    if (submitProductReview.fulfilled.match(result)) {
+      setReviewRating(0)
+      setHoveredRating(0)
+      setReviewComment('')
+      refreshProductReviewData()
+    }
+  }
+
+  const handleReviewDelete = async (reviewId) => {
+    const result = await dispatch(deleteProductReview(reviewId))
+    if (deleteProductReview.fulfilled.match(result)) {
+      refreshProductReviewData()
     }
   }
 
@@ -215,6 +281,163 @@ function ProductDetailsPage() {
           )}
         </section>
       </div>
+
+      <section aria-labelledby="customer-reviews-heading" className="mt-14 border-t border-slate-200 pt-10">
+        <div className="mb-7">
+          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-emerald-700">What customers think</p>
+          <h2 id="customer-reviews-heading" className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            Customer Reviews &amp; Ratings
+          </h2>
+        </div>
+
+        <div className="grid items-start gap-8 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            {isAuthenticated ? (
+              <>
+                <h3 className="text-lg font-bold text-slate-900">Write a review</h3>
+                <p className="mt-1 text-sm text-slate-500">Share your experience with this product.</p>
+                <form onSubmit={handleReviewSubmit} className="mt-5">
+                  <fieldset>
+                    <legend className="text-sm font-semibold text-slate-700">Your rating</legend>
+                    <div className="mt-2 flex items-center gap-1" onMouseLeave={() => setHoveredRating(0)}>
+                      {[1, 2, 3, 4, 5].map((rating) => (
+                        <button
+                          key={rating}
+                          type="button"
+                          onMouseEnter={() => setHoveredRating(rating)}
+                          onFocus={() => setHoveredRating(rating)}
+                          onBlur={() => setHoveredRating(0)}
+                          onClick={() => setReviewRating(rating)}
+                          aria-label={`${rating} ${rating === 1 ? 'star' : 'stars'}`}
+                          aria-pressed={reviewRating === rating}
+                          className="rounded p-1 transition hover:scale-110 focus:outline-none focus:ring-2 focus:ring-amber-300"
+                        >
+                          <Star
+                            size={25}
+                            aria-hidden="true"
+                            className={(hoveredRating || reviewRating) >= rating
+                              ? 'fill-amber-400 text-amber-400'
+                              : 'text-slate-300'}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+
+                  <label htmlFor="review-comment" className="mt-5 block text-sm font-semibold text-slate-700">
+                    Your review
+                  </label>
+                  <textarea
+                    id="review-comment"
+                    value={reviewComment}
+                    onChange={(event) => setReviewComment(event.target.value)}
+                    maxLength={500}
+                    rows={5}
+                    placeholder="What did you like or dislike?"
+                    className="mt-2 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  />
+                  <p className="mt-1 text-right text-xs text-slate-500">{reviewComment.length}/500</p>
+
+                  {reviewActionError && (
+                    <p role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700">
+                      {reviewActionError}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={reviewSubmitting || !reviewRating || !reviewComment.trim()}
+                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {reviewSubmitting && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
+                    {reviewSubmitting ? 'Submitting...' : 'Submit Review'}
+                  </button>
+                </form>
+              </>
+            ) : (
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Have you tried this product?</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  <Link to="/login" className="font-semibold text-emerald-700 hover:text-emerald-800">
+                    Log in to write a review
+                  </Link>
+                </p>
+              </div>
+            )}
+          </aside>
+
+          <div className="min-w-0">
+            {reviewsError && (
+              <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {reviewsError}
+              </p>
+            )}
+            {reviewActionError && !isAuthenticated && (
+              <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {reviewActionError}
+              </p>
+            )}
+            {reviewsLoading ? (
+              <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-12 text-sm text-slate-500" role="status">
+                <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+                Loading reviews...
+              </div>
+            ) : reviews.length > 0 ? (
+              <div className="space-y-4">
+                {reviews.map((review) => {
+                  const canDelete = user?._id === review.user?._id || user?.role === 'admin'
+                  const isDeleting = reviewDeletingIds.includes(review._id)
+                  return (
+                    <article key={review._id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                          <p className="font-semibold text-slate-900">{review.user?.name || 'Customer'}</p>
+                          <p className="mt-1 text-xs text-slate-500">{formatReviewDate(review.createdAt)}</p>
+                        </div>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={() => handleReviewDelete(review._id)}
+                            disabled={isDeleting}
+                            aria-label="Delete review"
+                            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {isDeleting
+                              ? <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
+                              : <Trash2 size={15} aria-hidden="true" />}
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                      <div className="mt-3 flex items-center gap-0.5" aria-label={`${review.rating} out of 5 stars`}>
+                        {[1, 2, 3, 4, 5].map((rating) => (
+                          <Star
+                            key={rating}
+                            size={17}
+                            aria-hidden="true"
+                            className={Number(review.rating) >= rating
+                              ? 'fill-amber-400 text-amber-400'
+                              : 'text-slate-300'}
+                          />
+                        ))}
+                      </div>
+                      <p className="mt-3 whitespace-pre-line break-words text-sm leading-6 text-slate-700">
+                        {review.comment}
+                      </p>
+                    </article>
+                  )
+                })}
+              </div>
+            ) : reviewsError ? null : (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+                <Star size={30} className="mx-auto text-amber-400" aria-hidden="true" />
+                <p className="mt-3 font-semibold text-slate-900">No reviews yet.</p>
+                <p className="mt-1 text-sm text-slate-600">Be the first to review this product!</p>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
 
       {cartFeedback && (
         <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-medium text-white shadow-xl">

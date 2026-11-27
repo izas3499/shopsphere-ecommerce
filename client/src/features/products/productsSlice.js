@@ -83,6 +83,57 @@ export const fetchProductByIdOrSlug = createAsyncThunk(
   },
 )
 
+export const fetchProductReviews = createAsyncThunk(
+  'products/fetchProductReviews',
+  async (productId, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.get(
+        `/reviews/product/${encodeURIComponent(productId)}`,
+      )
+      const data = response.data?.data
+      const reviews = data?.reviews || data
+      if (!Array.isArray(reviews)) {
+        return rejectWithValue('Invalid reviews response')
+      }
+      return reviews
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  },
+)
+
+export const submitProductReview = createAsyncThunk(
+  'products/submitProductReview',
+  async ({ productId, rating, comment }, { rejectWithValue }) => {
+    try {
+      const response = await axiosInstance.post(
+        `/reviews/product/${encodeURIComponent(productId)}`,
+        { rating, comment },
+      )
+      const data = response.data?.data
+      const review = data?.review || data
+      if (!review || typeof review !== 'object') {
+        return rejectWithValue('Invalid review response')
+      }
+      return review
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  },
+)
+
+export const deleteProductReview = createAsyncThunk(
+  'products/deleteProductReview',
+  async (reviewId, { rejectWithValue }) => {
+    try {
+      await axiosInstance.delete(`/reviews/${encodeURIComponent(reviewId)}`)
+      return reviewId
+    } catch (error) {
+      return rejectWithValue(getErrorMessage(error))
+    }
+  },
+)
+
 const getProductFromResponse = (response) => {
   const product = response.data?.data?.product
   if (!product || typeof product !== 'object') {
@@ -135,6 +186,12 @@ const initialState = {
   pagination: { total: 0, page: 1, pages: 1, limit: 12 },
   categories: [],
   selectedProduct: null,
+  reviews: [],
+  reviewsLoading: false,
+  reviewsError: null,
+  reviewSubmitting: false,
+  reviewDeletingIds: [],
+  reviewActionError: null,
   loading: false,
   detailsLoading: false,
   adminActionLoading: false,
@@ -195,6 +252,54 @@ const productsSlice = createSlice({
       .addCase(fetchProductByIdOrSlug.rejected, (state, action) => {
         state.detailsLoading = false
         state.error = action.payload
+      })
+      .addCase(fetchProductReviews.pending, (state) => {
+        state.reviewsLoading = true
+        state.reviewsError = null
+        state.reviews = []
+      })
+      .addCase(fetchProductReviews.fulfilled, (state, action) => {
+        state.reviewsLoading = false
+        state.reviews = action.payload
+      })
+      .addCase(fetchProductReviews.rejected, (state, action) => {
+        state.reviewsLoading = false
+        state.reviewsError = action.payload
+      })
+      .addCase(submitProductReview.pending, (state) => {
+        state.reviewSubmitting = true
+        state.reviewActionError = null
+      })
+      .addCase(submitProductReview.fulfilled, (state, action) => {
+        state.reviewSubmitting = false
+        const existingIndex = state.reviews.findIndex(
+          (review) => review._id === action.payload._id,
+        )
+        if (existingIndex === -1) {
+          state.reviews.unshift(action.payload)
+        } else {
+          state.reviews[existingIndex] = action.payload
+        }
+      })
+      .addCase(submitProductReview.rejected, (state, action) => {
+        state.reviewSubmitting = false
+        state.reviewActionError = action.payload
+      })
+      .addCase(deleteProductReview.pending, (state, action) => {
+        state.reviewActionError = null
+        state.reviewDeletingIds.push(action.meta.arg)
+      })
+      .addCase(deleteProductReview.fulfilled, (state, action) => {
+        state.reviewDeletingIds = state.reviewDeletingIds.filter(
+          (reviewId) => reviewId !== action.payload,
+        )
+        state.reviews = state.reviews.filter((review) => review._id !== action.payload)
+      })
+      .addCase(deleteProductReview.rejected, (state, action) => {
+        state.reviewDeletingIds = state.reviewDeletingIds.filter(
+          (reviewId) => reviewId !== action.meta.arg,
+        )
+        state.reviewActionError = action.payload
       })
       .addCase(createProduct.pending, (state) => {
         state.adminActionLoading = true
