@@ -1,11 +1,6 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
-
-const slugify = (value) => value
-  .toLowerCase()
-  .trim()
-  .replace(/[^a-z0-9]+/g, '-')
-  .replace(/^-|-$/g, '');
+const slugify = require('../../utils/slugify');
 
 const imageSchema = new mongoose.Schema({
   url: { type: String },
@@ -36,6 +31,23 @@ const productSchema = new mongoose.Schema({
   discountPrice: {
     type: Number,
     min: 0,
+  },
+  soldCount: {
+    type: Number,
+    default: 0,
+    min: 0,
+  },
+  isDeal: {
+    type: Boolean,
+    default: false,
+  },
+  isNewArrival: {
+    type: Boolean,
+    default: false,
+  },
+  isBestSeller: {
+    type: Boolean,
+    default: false,
   },
   category: {
     type: mongoose.Schema.Types.ObjectId,
@@ -82,6 +94,10 @@ const productSchema = new mongoose.Schema({
 productSchema.index({ name: 'text', description: 'text', brand: 'text' });
 
 productSchema.pre('validate', async function () {
+  if (this.discountPrice != null && this.discountPrice >= this.price) {
+    this.invalidate('discountPrice', 'Discount price must be less than regular price');
+  }
+
   if (!this.isModified('name') && this.slug) {
     return;
   }

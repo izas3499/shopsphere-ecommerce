@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { resetCartState } from '../features/cart/cartSlice'
 import { placeOrder } from '../features/orders/ordersSlice'
 import formatCurrency from '../utils/formatCurrency'
+import { getEffectiveProductPrice } from '../utils/productPricing'
 
 const addressFields = [
   { name: 'fullName', label: 'Full name', autoComplete: 'name' },
@@ -127,7 +128,7 @@ function CheckoutPage() {
           <ul className="mt-4 max-h-72 space-y-4 overflow-y-auto border-b border-slate-200 pb-4">
             {items.map((item) => {
               const product = item.product
-              const price = item.price ?? product.discountPrice ?? product.price
+              const price = item.price ?? getEffectiveProductPrice(product)
               const lineTotal = item.lineTotal ?? price * item.quantity
 
               return (

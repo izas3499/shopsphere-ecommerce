@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, ChevronRight, LoaderCircle, Minus, Plus, ShoppingBag, Star, Trash2 } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Heart, LoaderCircle, Minus, Plus, ShoppingBag, Star, Trash2 } from 'lucide-react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { addToCart } from '../features/cart/cartSlice'
+import { toggleWishlistItem } from '../features/wishlist/wishlistSlice'
 import {
   deleteProductReview,
   fetchProductByIdOrSlug,
@@ -10,6 +11,11 @@ import {
   submitProductReview,
 } from '../features/products/productsSlice'
 import formatCurrency from '../utils/formatCurrency'
+import {
+  getEffectiveProductPrice,
+  getProductDiscountPercentage,
+  isProductDiscounted,
+} from '../utils/productPricing'
 
 const fallbackImage = 'https://placehold.co/900x900/f1f5f9/64748b?text=Image+unavailable'
 const reviewDateFormatter = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' })
@@ -37,8 +43,10 @@ function ProductDetailsPage() {
   } = useSelector((state) => state.products)
   const { user, isAuthenticated } = useSelector((state) => state.auth)
   const { updating: cartUpdating, error: cartError } = useSelector((state) => state.cart)
+  const { items: wishlistItems, togglingIds } = useSelector((state) => state.wishlist)
   const [selection, setSelection] = useState({ identifier: idOrSlug, activeImage: 0, quantity: 1 })
   const [cartFeedback, setCartFeedback] = useState('')
+  const [wishlistError, setWishlistError] = useState('')
   const [reviewRating, setReviewRating] = useState(0)
   const [hoveredRating, setHoveredRating] = useState(0)
   const [reviewComment, setReviewComment] = useState('')
@@ -46,6 +54,8 @@ function ProductDetailsPage() {
   const activeImage = selection.identifier === idOrSlug ? selection.activeImage : 0
   const quantity = selection.identifier === idOrSlug ? selection.quantity : 1
   const productId = product?._id
+  const isSaved = wishlistItems.some((item) => item._id === productId)
+  const isTogglingWishlist = togglingIds.includes(productId)
 
   useEffect(() => {
     dispatch(fetchProductByIdOrSlug(idOrSlug))
@@ -86,7 +96,7 @@ function ProductDetailsPage() {
       <div className="mx-auto max-w-3xl px-5 py-20 text-center">
         <h1 className="text-2xl font-bold text-slate-900">Product unavailable</h1>
         <p role="alert" className="mt-3 text-slate-600">{error || 'Product not found.'}</p>
-        <Link to="/products" className="mt-6 inline-flex items-center gap-2 font-semibold text-indigo-700 hover:text-indigo-800">
+        <Link to="/products" className="mt-6 inline-flex items-center gap-2 font-semibold text-blue-700 hover:text-blue-800">
           <ArrowLeft size={17} aria-hidden="true" />
           Back to products
         </Link>
@@ -96,10 +106,9 @@ function ProductDetailsPage() {
 
   const images = product.images?.length ? product.images : [{ url: fallbackImage }]
   const currentImage = images[activeImage]?.url || fallbackImage
-  const isDiscounted = product.discountPrice != null && product.discountPrice < product.price
-  const discountPercent = isDiscounted
-    ? Math.round(((product.price - product.discountPrice) / product.price) * 100)
-    : 0
+  const isDiscounted = isProductDiscounted(product)
+  const discountPercent = getProductDiscountPercentage(product)
+  const effectivePrice = getEffectiveProductPrice(product)
   const inStock = product.stock > 0
   const stockMessage = !inStock
     ? 'Out of stock'
@@ -131,6 +140,20 @@ function ProductDetailsPage() {
       setCartFeedback('Added to Cart')
     } catch {
       setCartFeedback('')
+    }
+  }
+
+  const handleToggleWishlist = async () => {
+    if (!isAuthenticated) {
+      navigate('/login')
+      return
+    }
+
+    setWishlistError('')
+    try {
+      await dispatch(toggleWishlistItem(product._id)).unwrap()
+    } catch (actionError) {
+      setWishlistError(typeof actionError === 'string' ? actionError : 'Unable to update wishlist')
     }
   }
 
@@ -166,9 +189,9 @@ function ProductDetailsPage() {
   return (
     <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12">
       <nav aria-label="Breadcrumb" className="mb-7 flex flex-wrap items-center gap-2 text-sm text-slate-500">
-        <Link to="/" className="transition-colors hover:text-indigo-700">Home</Link>
+        <Link to="/" className="transition-colors hover:text-blue-700">Home</Link>
         <ChevronRight size={15} aria-hidden="true" />
-        <Link to="/products" className="transition-colors hover:text-indigo-700">Products</Link>
+        <Link to="/products" className="transition-colors hover:text-blue-700">Products</Link>
         {product.category?.name && (
           <>
             <ChevronRight size={15} aria-hidden="true" />
@@ -196,7 +219,7 @@ function ProductDetailsPage() {
                   onClick={() => setSelection({ identifier: idOrSlug, activeImage: index, quantity })}
                   aria-label={`View product image ${index + 1}`}
                   aria-pressed={activeImage === index}
-                  className={`size-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${activeImage === index ? 'border-indigo-600 ring-2 ring-indigo-100' : 'border-transparent'}`}
+                  className={`size-20 shrink-0 overflow-hidden rounded-xl border-2 transition ${activeImage === index ? 'border-blue-600 ring-2 ring-blue-100' : 'border-transparent'}`}
                 >
                   <img
                     src={image.url || fallbackImage}
@@ -212,7 +235,7 @@ function ProductDetailsPage() {
 
         <section className="py-2">
           {product.category?.name && (
-            <p className="text-sm font-bold uppercase tracking-wider text-indigo-700">
+            <p className="text-sm font-bold uppercase tracking-wider text-blue-700">
               {product.category.name}
             </p>
           )}
@@ -221,9 +244,24 @@ function ProductDetailsPage() {
               {product.brand}
             </p>
           )}
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-            {product.name}
-          </h1>
+          <div className="mt-2 flex items-start justify-between gap-4">
+            <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
+              {product.name}
+            </h1>
+            <button
+              type="button"
+              onClick={handleToggleWishlist}
+              disabled={isTogglingWishlist}
+              aria-label={isSaved ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+              aria-pressed={isSaved}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+            >
+              {isTogglingWishlist
+                ? <LoaderCircle size={19} className="animate-spin" aria-hidden="true" />
+                : <Heart size={20} className={isSaved ? 'fill-rose-500 text-rose-500' : ''} aria-hidden="true" />}
+            </button>
+          </div>
+          {wishlistError && <p role="alert" className="mt-2 text-sm text-rose-700">{wishlistError}</p>}
 
           <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-slate-600">
             <Star size={17} className="fill-amber-400 text-amber-400" aria-hidden="true" />
@@ -231,15 +269,15 @@ function ProductDetailsPage() {
               {displayedRating.toFixed(1)}
             </span>
             <span>({displayedReviewCount} reviews)</span>
-            <a href="#customer-reviews-heading" className="ml-1 font-semibold text-indigo-700 underline decoration-indigo-200 underline-offset-4 hover:text-indigo-900">
+            <a href="#customer-reviews-heading" className="ml-1 font-semibold text-blue-700 underline decoration-blue-200 underline-offset-4 hover:text-blue-900">
               Read reviews
             </a>
           </div>
 
           <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-              <span className={`text-3xl font-extrabold ${isDiscounted ? 'text-indigo-700' : 'text-slate-950'}`}>
-                {formatCurrency(isDiscounted ? product.discountPrice : product.price)}
+              <span className={`text-3xl font-extrabold ${isDiscounted ? 'text-blue-700' : 'text-slate-950'}`}>
+                {formatCurrency(effectivePrice)}
               </span>
               {isDiscounted && (
                 <>
@@ -252,7 +290,7 @@ function ProductDetailsPage() {
             </div>
             {isDiscounted && (
               <p className="mt-2 text-sm font-medium text-slate-600">
-                You save <span className="font-bold text-indigo-700">{formatCurrency(product.price - product.discountPrice)}</span> on this item.
+                You save <span className="font-bold text-blue-700">{formatCurrency(product.price - product.discountPrice)}</span> on this item.
               </p>
             )}
           </div>
@@ -273,7 +311,7 @@ function ProductDetailsPage() {
                 onClick={() => setSelection({ identifier: idOrSlug, activeImage, quantity: Math.max(1, quantity - 1) })}
                 disabled={!inStock || quantity <= 1}
                 aria-label="Decrease quantity"
-                className="p-3 text-slate-700 transition hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="p-3 text-slate-700 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Minus size={16} aria-hidden="true" />
               </button>
@@ -283,7 +321,7 @@ function ProductDetailsPage() {
                 onClick={() => setSelection({ identifier: idOrSlug, activeImage, quantity: Math.min(product.stock, quantity + 1) })}
                 disabled={!inStock || quantity >= product.stock}
                 aria-label="Increase quantity"
-                className="p-3 text-slate-700 transition hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="p-3 text-slate-700 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Plus size={16} aria-hidden="true" />
               </button>
@@ -292,7 +330,7 @@ function ProductDetailsPage() {
               type="button"
               disabled={!inStock || cartUpdating}
               onClick={handleAddToCart}
-              className="inline-flex min-h-12 min-w-48 flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 font-bold text-white shadow-lg shadow-indigo-600/15 transition hover:-translate-y-0.5 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+              className="inline-flex min-h-12 min-w-48 flex-1 items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 font-bold text-white shadow-lg shadow-blue-600/15 transition hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
             >
               {cartUpdating
                 ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
@@ -308,7 +346,7 @@ function ProductDetailsPage() {
 
       <section aria-labelledby="customer-reviews-heading" className="mt-14 border-t border-slate-200 pt-10">
         <div className="mb-7">
-          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-indigo-700">What customers think</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.16em] text-blue-700">What customers think</p>
           <h2 id="customer-reviews-heading" className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
             Customer Reviews &amp; Ratings
           </h2>
@@ -388,7 +426,7 @@ function ProductDetailsPage() {
                     maxLength={500}
                     rows={5}
                     placeholder="What did you like or dislike?"
-                    className="mt-2 w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+                    className="mt-2 w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
                   />
                   <p className="mt-1 text-right text-xs text-slate-500">{reviewComment.length}/500</p>
 
@@ -401,7 +439,7 @@ function ProductDetailsPage() {
                   <button
                     type="submit"
                     disabled={reviewSubmitting || !reviewRating || !reviewComment.trim()}
-                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {reviewSubmitting && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
                     {reviewSubmitting ? 'Submitting...' : 'Submit Review'}
@@ -412,7 +450,7 @@ function ProductDetailsPage() {
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Have you tried this product?</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-600">
-                  <Link to="/login" className="font-semibold text-indigo-700 hover:text-indigo-900">
+                  <Link to="/login" className="font-semibold text-blue-700 hover:text-blue-900">
                     Log in to write a review
                   </Link>
                 </p>
@@ -443,10 +481,10 @@ function ProductDetailsPage() {
                   const isDeleting = reviewDeletingIds.includes(review._id)
                   const reviewAuthor = review.user?.name || 'Customer'
                   return (
-                    <article key={review._id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-100 sm:p-6">
+                    <article key={review._id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-blue-100 sm:p-6">
                       <div className="flex flex-wrap items-start justify-between gap-4">
                         <div className="flex items-center gap-3">
-                          <span className="flex size-10 items-center justify-center rounded-full bg-indigo-50 text-sm font-bold text-indigo-700" aria-hidden="true">
+                          <span className="flex size-10 items-center justify-center rounded-full bg-blue-50 text-sm font-bold text-blue-700" aria-hidden="true">
                             {reviewAuthor.charAt(0).toUpperCase()}
                           </span>
                           <div>

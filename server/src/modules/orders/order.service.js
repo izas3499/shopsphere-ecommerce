@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const Cart = require('../cart/cart.model');
 const Order = require('./order.model');
 const Product = require('../products/product.model');
+const { getEffectiveProductPrice } = require('../products/productPricing');
 const ApiError = require('../../utils/ApiError');
 
 const createOrderFromCart = async (
@@ -35,7 +36,7 @@ const createOrderFromCart = async (
           product: product._id,
           name: product.name,
           image: product.images?.[0]?.url || '',
-          price: product.discountPrice ?? product.price,
+          price: getEffectiveProductPrice(product),
           quantity: item.quantity,
         };
       });
@@ -61,7 +62,7 @@ const createOrderFromCart = async (
       for (const item of cart.items) {
         const result = await Product.updateOne(
           { _id: item.product._id, stock: { $gte: item.quantity } },
-          { $inc: { stock: -item.quantity } },
+          { $inc: { stock: -item.quantity, soldCount: item.quantity } },
           { session },
         );
 
@@ -110,8 +111,9 @@ const updateOrderStatus = async (orderId, status) => {
     throw new ApiError(404, 'Order not found');
   }
 
-  const allowedStatuses = ['PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
-  if (!allowedStatuses.includes(status)) {
+  const normalizedStatus = typeof status === 'string' ? status.toUpperCase() : '';
+  const allowedStatuses = ['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
+  if (!allowedStatuses.includes(normalizedStatus)) {
     throw new ApiError(400, 'Invalid order status');
   }
 
@@ -120,8 +122,8 @@ const updateOrderStatus = async (orderId, status) => {
     throw new ApiError(404, 'Order not found');
   }
 
-  order.orderStatus = status;
-  if (status === 'DELIVERED') {
+  order.orderStatus = normalizedStatus;
+  if (normalizedStatus === 'DELIVERED') {
     order.deliveredAt = new Date();
     if (order.paymentMethod === 'COD') {
       order.paymentStatus = 'PAID';

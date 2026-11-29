@@ -1,10 +1,5 @@
 const mongoose = require('mongoose');
-
-const slugify = (value) => value
-  .toLowerCase()
-  .trim()
-  .replace(/[^a-z0-9]+/g, '-')
-  .replace(/^-|-$/g, '');
+const slugify = require('../../utils/slugify');
 
 const categorySchema = new mongoose.Schema({
   name: {
@@ -17,8 +12,14 @@ const categorySchema = new mongoose.Schema({
     type: String,
     unique: true,
     lowercase: true,
+    trim: true,
   },
   description: {
+    type: String,
+    default: '',
+    trim: true,
+  },
+  icon: {
     type: String,
     default: '',
     trim: true,

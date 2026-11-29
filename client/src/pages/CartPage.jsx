@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import { clearCart, removeCartItem, updateCartItem } from '../features/cart/cartSlice'
 import formatCurrency from '../utils/formatCurrency'
+import { getEffectiveProductPrice, isProductDiscounted } from '../utils/productPricing'
 
 const fallbackImage = 'https://placehold.co/240x240/f1f5f9/64748b?text=Image+unavailable'
 
@@ -46,14 +47,14 @@ function CartPage() {
             {error}
           </p>
         )}
-        <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-indigo-50 text-indigo-700">
+        <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-blue-50 text-blue-700">
           <ShoppingBag size={28} aria-hidden="true" />
         </div>
         <h1 className="mt-5 text-2xl font-bold text-slate-900">Your cart is empty</h1>
         <p className="mt-2 text-slate-600">Browse the collection and add something you love.</p>
         <Link
           to="/products"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-bold text-white transition hover:bg-indigo-700"
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white transition hover:bg-blue-700"
         >
           <ArrowLeft size={17} aria-hidden="true" />
           Browse Products
@@ -66,7 +67,7 @@ function CartPage() {
     <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-indigo-700">Your selections</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Your selections</p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950">Shopping Cart</h1>
           <p className="mt-2 text-sm text-slate-600">
             {totalItems} {totalItems === 1 ? 'item' : 'items'} in your cart
@@ -92,10 +93,10 @@ function CartPage() {
         <section aria-label="Cart items" className="space-y-4">
           {items.map((item) => {
             const product = item.product
-            const price = item.price ?? product.discountPrice ?? product.price
+            const price = item.price ?? getEffectiveProductPrice(product)
             const lineTotal = item.lineTotal ?? price * item.quantity
             const stock = Number(product.stock || 0)
-            const discounted = product.discountPrice != null && product.discountPrice < product.price
+            const discounted = isProductDiscounted(product)
 
             return (
               <article
@@ -124,7 +125,7 @@ function CartPage() {
                       )}
                       <Link
                         to={`/products/${product.slug || product._id}`}
-                        className="mt-1 block text-lg font-bold text-slate-900 transition-colors hover:text-indigo-700"
+                        className="mt-1 block text-lg font-bold text-slate-900 transition-colors hover:text-blue-700"
                       >
                         {product.name}
                       </Link>
@@ -157,7 +158,7 @@ function CartPage() {
                         }))}
                         disabled={updating || item.quantity <= 1}
                         aria-label={`Decrease ${product.name} quantity`}
-                        className="p-2.5 text-slate-700 transition hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="p-2.5 text-slate-700 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Minus size={16} aria-hidden="true" />
                       </button>
@@ -172,7 +173,7 @@ function CartPage() {
                         }))}
                         disabled={updating || item.quantity >= stock}
                         aria-label={`Increase ${product.name} quantity`}
-                        className="p-2.5 text-slate-700 transition hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="p-2.5 text-slate-700 transition hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Plus size={16} aria-hidden="true" />
                       </button>
@@ -190,9 +191,9 @@ function CartPage() {
 
         <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-24">
           <h2 className="text-lg font-bold text-slate-900">Order Summary</h2>
-          <div className="mt-4 rounded-xl border border-indigo-100 bg-indigo-50/70 p-4">
+          <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/70 p-4">
             <div className="flex items-start gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-indigo-700 shadow-sm">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-blue-700 shadow-sm">
                 <Truck size={18} aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">
@@ -202,7 +203,7 @@ function CartPage() {
                     : <>Add {formatCurrency(remainingForFreeShipping)} more for FREE shipping</>}
                 </p>
                 <div
-                  className="mt-3 h-2 overflow-hidden rounded-full bg-indigo-100"
+                  className="mt-3 h-2 overflow-hidden rounded-full bg-blue-100"
                   role="progressbar"
                   aria-label="Progress toward free shipping"
                   aria-valuemin="0"
@@ -210,7 +211,7 @@ function CartPage() {
                   aria-valuenow={Math.round(shippingProgress)}
                 >
                   <div
-                    className="h-full rounded-full bg-indigo-600 transition-[width] duration-500"
+                    className="h-full rounded-full bg-blue-600 transition-[width] duration-500"
                     style={{ width: `${shippingProgress}%` }}
                   />
                 </div>
@@ -225,7 +226,7 @@ function CartPage() {
             </div>
             <div className="flex justify-between gap-4 text-slate-600">
               <dt>Shipping</dt>
-              <dd className="font-semibold text-indigo-700">
+              <dd className="font-semibold text-blue-700">
                 {shipping === 0 ? 'Free' : formatCurrency(shipping)}
               </dd>
             </div>
@@ -240,14 +241,14 @@ function CartPage() {
             type="button"
             disabled={updating}
             onClick={() => navigate('/checkout')}
-            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {updating
               ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
               : <ShoppingBag size={18} aria-hidden="true" />}
             Proceed to Checkout
           </button>
-          <Link to="/products" className="mt-4 block text-center text-sm font-bold text-indigo-700 hover:text-indigo-900">
+          <Link to="/products" className="mt-4 block text-center text-sm font-bold text-blue-700 hover:text-blue-900">
             Continue shopping
           </Link>
         </aside>

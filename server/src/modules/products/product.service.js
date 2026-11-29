@@ -3,6 +3,10 @@ const mongoose = require('mongoose');
 const Category = require('../categories/category.model');
 const Product = require('./product.model');
 const ApiError = require('../../utils/ApiError');
+const {
+  getDiscountedPriceExpression,
+  getEffectivePriceExpression,
+} = require('./productPricing');
 
 const parseNumberParam = (value, name) => {
   if (value === undefined) {
@@ -46,6 +50,8 @@ const getProducts = async (queryParams) => {
     search,
     category,
     featured,
+    deals,
+    onSale,
     sort = 'newest',
   } = queryParams;
   const page = parsePositiveInteger(queryParams.page, 'page', 1);
@@ -70,7 +76,7 @@ const getProducts = async (queryParams) => {
     if (!mongoose.isValidObjectId(category)) {
       throw new ApiError(400, 'Invalid category');
     }
-    filter.category = category;
+    filter.category = new mongoose.Types.ObjectId(category);
   }
   if (minPrice !== undefined || maxPrice !== undefined) {
     filter.price = {};
@@ -83,23 +89,59 @@ const getProducts = async (queryParams) => {
     }
     filter.isFeatured = featured === 'true';
   }
+  if (deals !== undefined && onSale !== undefined && deals !== onSale) {
+    throw new ApiError(400, 'deals and onSale filters must match');
+  }
+  const saleFilter = deals ?? onSale;
+  if (saleFilter !== undefined) {
+    if (saleFilter !== 'true' && saleFilter !== 'false') {
+      throw new ApiError(400, 'deals must be true or false');
+    }
+    if (saleFilter === 'true') {
+      filter.$and = [{
+        $or: [
+          { isDeal: true },
+          { $expr: getDiscountedPriceExpression() },
+        ],
+      }];
+    }
+  }
 
   const sortOptions = {
-    price_asc: { price: 1 },
-    price_desc: { price: -1 },
+    price_asc: 'price-asc',
+    price_desc: 'price-desc',
+    'price-asc': 'price-asc',
+    'price-desc': 'price-desc',
     rating: { ratingsAverage: -1, numReviews: -1 },
-    newest: { createdAt: -1 },
+    newest: { isNewArrival: -1, createdAt: -1 },
+    'best-selling': { isBestSeller: -1, soldCount: -1, numReviews: -1, ratingsAverage: -1 },
+    popular: { isBestSeller: -1, soldCount: -1, numReviews: -1, ratingsAverage: -1 },
   };
   if (!Object.prototype.hasOwnProperty.call(sortOptions, sort)) {
     throw new ApiError(400, 'Invalid sort option');
   }
 
-  const [products, total] = await Promise.all([
-    Product.find(filter)
+  const sortOption = sortOptions[sort];
+  const productsQuery = typeof sortOption === 'string'
+    ? Product.aggregate([
+      { $match: filter },
+      {
+        $addFields: {
+          effectivePrice: getEffectivePriceExpression(),
+        },
+      },
+      { $sort: { effectivePrice: sortOption === 'price-asc' ? 1 : -1, _id: 1 } },
+      { $skip: (page - 1) * limit },
+      { $limit: limit },
+      { $project: { effectivePrice: 0 } },
+    ]).then((products) => Product.populate(products, { path: 'category', select: 'name slug' }))
+    : Product.find(filter)
       .populate('category', 'name slug')
-      .sort(sortOptions[sort])
+      .sort(sortOption)
       .skip((page - 1) * limit)
-      .limit(limit),
+      .limit(limit);
+  const [products, total] = await Promise.all([
+    productsQuery,
     Product.countDocuments(filter),
   ]);
 
@@ -149,6 +191,9 @@ const updateProduct = async (id, updates) => {
     'description',
     'price',
     'discountPrice',
+    'isDeal',
+    'isNewArrival',
+    'isBestSeller',
     'category',
     'brand',
     'stock',

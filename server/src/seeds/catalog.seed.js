@@ -3,6 +3,8 @@ require('dotenv').config();
 const mongoose = require('mongoose');
 const Category = require('../modules/categories/category.model');
 const Product = require('../modules/products/product.model');
+const slugify = require('../utils/slugify');
+const { cleanCategoryName, normalizeCategoryName } = require('../modules/categories/category.utils');
 
 const categories = [
   { name: 'Electronics', description: 'Everyday technology, audio, and smart devices.' },
@@ -169,18 +171,43 @@ const seedCatalog = async () => {
   }
 
   await mongoose.connect(process.env.MONGO_URI);
-  await Promise.all([Product.deleteMany({}), Category.deleteMany({})]);
+  const categoriesByName = new Map();
+  for (const category of categories) {
+    const name = cleanCategoryName(category.name);
+    const slug = slugify(name);
+    const existing = await Category.findOne({
+      $or: [{ slug }, { name: normalizeCategoryName(name) }],
+    }).collation({ locale: 'en', strength: 2 }).select('_id');
+    const categoryFilter = existing ? { _id: existing._id } : { slug };
 
-  const insertedCategories = await Category.insertMany(categories);
-  const categoriesByName = new Map(insertedCategories.map((category) => [category.name, category._id]));
+    await Category.updateOne(categoryFilter, {
+      $set: { ...category, name, slug },
+    }, { upsert: true, runValidators: true });
 
-  const productDocuments = products.map(({ categoryName, ...product }) => ({
-    ...product,
-    category: categoriesByName.get(categoryName),
-  }));
-  await Product.insertMany(productDocuments);
+    const savedCategory = await Category.findOne({ slug }).select('_id');
+    if (!savedCategory) {
+      throw new Error(`Failed to upsert category "${name}".`);
+    }
+    categoriesByName.set(normalizeCategoryName(name), savedCategory._id);
+  }
 
-  console.log(`Catalog seeded: ${insertedCategories.length} categories, ${productDocuments.length} products.`);
+  const productDocuments = products.map(({ categoryName, ...product }) => {
+    const category = categoriesByName.get(normalizeCategoryName(categoryName));
+    if (!category) throw new Error(`Missing seeded category "${categoryName}".`);
+    return { ...product, category, slug: slugify(product.name) };
+  });
+  for (const product of productDocuments) {
+    const existing = await Product.findOne({
+      $or: [{ slug: product.slug }, { name: product.name }],
+    }).collation({ locale: 'en', strength: 2 }).select('_id');
+    const productFilter = existing ? { _id: existing._id } : { slug: product.slug };
+
+    await Product.updateOne(productFilter, {
+      $set: product,
+    }, { upsert: true, runValidators: true });
+  }
+
+  console.log(`Catalog seeded: ${categories.length} categories, ${productDocuments.length} products.`);
 };
 
 seedCatalog()

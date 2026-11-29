@@ -9,11 +9,13 @@ const errorMiddleware = require('./middlewares/error.middleware');
 const ApiError = require('./utils/ApiError');
 const ApiResponse = require('./utils/ApiResponse');
 const authRoutes = require('./modules/auth/auth.routes');
+const bannerRoutes = require('./modules/banners/banner.routes');
 const categoryRoutes = require('./modules/categories/category.routes');
 const productRoutes = require('./modules/products/product.routes');
 const cartRoutes = require('./modules/cart/cart.routes');
 const orderRoutes = require('./modules/orders/order.routes');
 const reviewRoutes = require('./modules/reviews/review.routes');
+const userRoutes = require('./modules/users/user.routes');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -38,11 +40,13 @@ app.get('/api/v1/health', (req, res) => {
 });
 
 app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/banners', bannerRoutes);
 app.use('/api/v1/categories', categoryRoutes);
 app.use('/api/v1/products', productRoutes);
 app.use('/api/v1/cart', cartRoutes);
 app.use('/api/v1/orders', orderRoutes);
 app.use('/api/v1/reviews', reviewRoutes);
+app.use('/api/v1/users', userRoutes);
 
 app.use((req, res, next) => {
   next(new ApiError(404, `Route not found: ${req.originalUrl}`));

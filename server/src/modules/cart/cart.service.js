@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 
 const Cart = require('./cart.model');
 const Product = require('../products/product.model');
+const { getEffectiveProductPrice } = require('../products/productPricing');
 const ApiError = require('../../utils/ApiError');
 
 const productFields = 'name slug price discountPrice images stock brand isActive';
@@ -13,7 +14,7 @@ const formatCartResponse = async (cart) => {
     .filter((item) => item.product && item.product.isActive)
     .map((item) => {
       const product = item.product;
-      const price = product.discountPrice ?? product.price;
+      const price = getEffectiveProductPrice(product);
 
       return {
         product,

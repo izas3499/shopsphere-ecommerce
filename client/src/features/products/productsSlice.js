@@ -52,18 +52,6 @@ export const fetchAdminProducts = createAsyncThunk(
   },
 )
 
-export const fetchCategories = createAsyncThunk(
-  'products/fetchCategories',
-  async (_, { rejectWithValue }) => {
-    try {
-      const response = await axiosInstance.get('/categories')
-      return response.data.data.categories
-    } catch (error) {
-      return rejectWithValue(getErrorMessage(error))
-    }
-  },
-)
-
 export const fetchProductByIdOrSlug = createAsyncThunk(
   'products/fetchProductByIdOrSlug',
   async (idOrSlug, { rejectWithValue }) => {
@@ -184,7 +172,6 @@ export const deleteProduct = createAsyncThunk(
 const initialState = {
   items: [],
   pagination: { total: 0, page: 1, pages: 1, limit: 12 },
-  categories: [],
   selectedProduct: null,
   reviews: [],
   reviewsLoading: false,
@@ -229,15 +216,6 @@ const productsSlice = createSlice({
       })
       .addCase(fetchAdminProducts.rejected, (state, action) => {
         state.loading = false
-        state.error = action.payload
-      })
-      .addCase(fetchCategories.pending, (state) => {
-        state.error = null
-      })
-      .addCase(fetchCategories.fulfilled, (state, action) => {
-        state.categories = action.payload
-      })
-      .addCase(fetchCategories.rejected, (state, action) => {
         state.error = action.payload
       })
       .addCase(fetchProductByIdOrSlug.pending, (state) => {

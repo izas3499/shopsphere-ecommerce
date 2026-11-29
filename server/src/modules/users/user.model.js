@@ -40,6 +40,10 @@ const userSchema = new mongoose.Schema({
     type: [addressSchema],
     default: [],
   },
+  wishlist: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Product',
+  }],
 }, { timestamps: true });
 
 userSchema.pre('save', async function () {

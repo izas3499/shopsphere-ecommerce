@@ -4,19 +4,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
 import { fetchOrderById } from '../features/orders/ordersSlice'
 import formatCurrency from '../utils/formatCurrency'
-
-const orderStatusStyles = {
-  PROCESSING: 'bg-amber-100 text-amber-800',
-  SHIPPED: 'bg-sky-100 text-sky-800',
-  DELIVERED: 'bg-emerald-100 text-emerald-800',
-  CANCELLED: 'bg-rose-100 text-rose-800',
-}
-
-const paymentStatusStyles = {
-  PENDING: 'bg-amber-100 text-amber-800',
-  PAID: 'bg-emerald-100 text-emerald-800',
-  FAILED: 'bg-rose-100 text-rose-800',
-}
+import { getOrderStatusStyle, getPaymentStatusStyle } from '../utils/orderStatus'
 
 function OrderDetailsPage() {
   const { id } = useParams()
@@ -51,8 +39,8 @@ function OrderDetailsPage() {
     )
   }
 
-  const orderStatusClass = orderStatusStyles[order.orderStatus] || 'bg-slate-100 text-slate-700'
-  const paymentStatusClass = paymentStatusStyles[order.paymentStatus] || 'bg-slate-100 text-slate-700'
+  const orderStatusClass = getOrderStatusStyle(order.orderStatus)
+  const paymentStatusClass = getPaymentStatusStyle(order.paymentStatus)
 
   return (
     <div className="mx-auto max-w-5xl px-5 py-10 sm:px-8 sm:py-14">

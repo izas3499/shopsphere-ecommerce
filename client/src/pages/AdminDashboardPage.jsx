@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
-  Boxes,
   ImagePlus,
-  LayoutDashboard,
+  Images,
   LoaderCircle,
   Package,
   Pencil,
   Plus,
   ShoppingBag,
+  Tags,
   Trash2,
   X,
 } from 'lucide-react'
@@ -15,23 +15,22 @@ import { useDispatch, useSelector } from 'react-redux'
 import {
   createProduct,
   deleteProduct,
-  fetchCategories,
   fetchAdminProducts,
   updateProduct,
 } from '../features/products/productsSlice'
+import {
+  categoryCreated,
+  categoryDeleted,
+  selectUniqueCategories,
+} from '../features/categories/categoriesSlice'
 import { fetchAllOrders, updateOrderStatus } from '../features/orders/ordersSlice'
+import HeroBannersManager from '../components/HeroBannersManager'
 import axiosInstance from '../utils/axiosInstance'
 import formatCurrency from '../utils/formatCurrency'
+import { ORDER_STATUSES } from '../utils/orderStatus'
+import { getEffectiveProductPrice, isProductDiscounted } from '../utils/productPricing'
 
-const orderStatuses = ['PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED']
 const supportedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
-
-const orderStatusStyles = {
-  PROCESSING: 'bg-amber-100 text-amber-800',
-  SHIPPED: 'bg-sky-100 text-sky-800',
-  DELIVERED: 'bg-emerald-100 text-emerald-800',
-  CANCELLED: 'bg-rose-100 text-rose-800',
-}
 
 const stockStyles = {
   low: 'bg-rose-100 text-rose-800',
@@ -48,6 +47,9 @@ const emptyProductForm = {
   stock: '',
   imageUrl: '',
   isFeatured: false,
+  isDeal: false,
+  isNewArrival: false,
+  isBestSeller: false,
 }
 
 const dateFormatter = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' })
@@ -72,58 +74,10 @@ function getItemCount(order) {
   return order.orderItems?.reduce((total, item) => total + Number(item.quantity || 0), 0) || 0
 }
 
-function OrderStatusBadge({ status }) {
-  return (
-    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${orderStatusStyles[status] || 'bg-slate-100 text-slate-700'}`}>
-      {status || 'Unknown'}
-    </span>
-  )
-}
-
-function RecentOrdersTable({ orders }) {
-  if (orders.length === 0) {
-    return <p className="px-5 py-10 text-center text-sm text-slate-500">No orders to show yet.</p>
-  }
-
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[650px] text-left text-sm">
-        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-          <tr>
-            <th className="px-5 py-3 font-semibold">Order</th>
-            <th className="px-5 py-3 font-semibold">Customer</th>
-            <th className="px-5 py-3 font-semibold">Date</th>
-            <th className="px-5 py-3 font-semibold">Status</th>
-            <th className="px-5 py-3 text-right font-semibold">Total</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-100">
-          {orders.map((order) => {
-            const customer = getCustomer(order)
-            return (
-              <tr key={order._id} className="transition-colors hover:bg-slate-50/70">
-                <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-900">{order.orderNumber}</td>
-                <td className="px-5 py-4">
-                  <p className="font-medium text-slate-800">{customer.name}</p>
-                  <p className="mt-0.5 text-xs text-slate-500">{customer.email}</p>
-                </td>
-                <td className="whitespace-nowrap px-5 py-4 text-slate-600">{formatDate(order.createdAt)}</td>
-                <td className="px-5 py-4"><OrderStatusBadge status={order.orderStatus} /></td>
-                <td className="whitespace-nowrap px-5 py-4 text-right font-semibold text-slate-900">
-                  {formatCurrency(Number(order.totalPrice) || 0)}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
-function ProductFormModal({ product, categories, saving, onClose, onSubmit }) {
+function ProductFormModal({ product, categories, saving, error, onClose, onSubmit }) {
   const [imageUploading, setImageUploading] = useState(false)
   const [imageUploadError, setImageUploadError] = useState('')
+  const [priceError, setPriceError] = useState('')
   const [uploadPreview, setUploadPreview] = useState('')
   const [form, setForm] = useState(() => {
     if (!product) return emptyProductForm
@@ -137,6 +91,9 @@ function ProductFormModal({ product, categories, saving, onClose, onSubmit }) {
       stock: product.stock ?? '',
       imageUrl: product.images?.[0]?.url || '',
       isFeatured: Boolean(product.isFeatured),
+      isDeal: Boolean(product.isDeal),
+      isNewArrival: Boolean(product.isNewArrival),
+      isBestSeller: Boolean(product.isBestSeller),
     }
   })
 
@@ -147,6 +104,7 @@ function ProductFormModal({ product, categories, saving, onClose, onSubmit }) {
 
   const setField = (event) => {
     const { name, value, type, checked } = event.target
+    if (name === 'price' || name === 'discountPrice') setPriceError('')
     if (name === 'imageUrl') {
       setUploadPreview('')
       setImageUploadError('')
@@ -198,20 +156,30 @@ function ProductFormModal({ product, categories, saving, onClose, onSubmit }) {
   const handleSubmit = (event) => {
     event.preventDefault()
     if (imageUploading) return
+    const regularPrice = Number(form.price)
+    const discountPrice = form.discountPrice === '' ? null : Number(form.discountPrice)
+    if (discountPrice !== null && discountPrice >= regularPrice) {
+      setPriceError('Discount price must be less than the regular price.')
+      return
+    }
+    setPriceError('')
     onSubmit({
       name: form.name.trim(),
       description: form.description.trim(),
       price: Number(form.price),
-      discountPrice: form.discountPrice === '' ? null : Number(form.discountPrice),
+      discountPrice,
       category: form.category,
       brand: form.brand.trim(),
       stock: Number(form.stock),
       images: form.imageUrl.trim() ? [{ url: form.imageUrl.trim() }] : [],
       isFeatured: form.isFeatured,
+      isDeal: form.isDeal,
+      isNewArrival: form.isNewArrival,
+      isBestSeller: form.isBestSeller,
     })
   }
 
-  const inputClassName = 'mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100'
+  const inputClassName = 'mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100'
   const labelClassName = 'block text-sm font-medium text-slate-700'
 
   return (
@@ -246,6 +214,11 @@ function ProductFormModal({ product, categories, saving, onClose, onSubmit }) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 px-5 py-5 sm:px-7">
+          {(priceError || error) && (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {priceError || error}
+            </p>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className={`${labelClassName} sm:col-span-2`}>
               Name
@@ -263,12 +236,12 @@ function ProductFormModal({ product, categories, saving, onClose, onSubmit }) {
               />
             </label>
             <label className={labelClassName}>
-              Price (INR)
+              Regular Price (₹)
               <input name="price" type="number" min="0" step="0.01" value={form.price} onChange={setField} required className={inputClassName} />
             </label>
             <label className={labelClassName}>
-              Discount price (INR)
-              <input name="discountPrice" type="number" min="0" step="0.01" value={form.discountPrice} onChange={setField} className={inputClassName} />
+              Discount / Deal Price (₹)
+              <input name="discountPrice" type="number" min="0" max={form.price || undefined} step="0.01" value={form.discountPrice} onChange={setField} className={inputClassName} />
             </label>
             <label className={labelClassName}>
               Category
@@ -298,7 +271,7 @@ function ProductFormModal({ product, categories, saving, onClose, onSubmit }) {
                 accept="image/*"
                 onChange={handleImageUpload}
                 disabled={saving || imageUploading}
-                className={`${inputClassName} cursor-pointer px-2 py-2 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-indigo-700 hover:file:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-60`}
+                className={`${inputClassName} cursor-pointer px-2 py-2 file:mr-3 file:cursor-pointer file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-blue-700 hover:file:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-60`}
               />
             </label>
             <div className="flex items-center gap-3 sm:col-span-2">
@@ -316,7 +289,7 @@ function ProductFormModal({ product, categories, saving, onClose, onSubmit }) {
               <div className="min-w-0">
                 <p className="text-xs text-slate-500">JPEG, PNG, or WebP · Max 5 MB. You can also paste an image URL.</p>
                 {imageUploading && (
-                  <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-indigo-700">
+                  <p role="status" className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700">
                     <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
                     Uploading image...
                   </p>
@@ -330,10 +303,26 @@ function ProductFormModal({ product, categories, saving, onClose, onSubmit }) {
                 type="checkbox"
                 checked={form.isFeatured}
                 onChange={setField}
-                className="size-4 accent-indigo-600"
+                className="size-4 accent-blue-600"
               />
               Featured product
             </label>
+            {[
+              { name: 'isDeal', label: 'Feature in Deals' },
+              { name: 'isNewArrival', label: 'Mark as New Arrival' },
+              { name: 'isBestSeller', label: 'Mark as Best Seller' },
+            ].map(({ name, label }) => (
+              <label key={name} className="flex cursor-pointer items-center gap-2 self-end pb-2 text-sm font-medium text-slate-700">
+                <input
+                  name={name}
+                  type="checkbox"
+                  checked={form[name]}
+                  onChange={setField}
+                  className="size-4 accent-blue-600"
+                />
+                {label}
+              </label>
+            ))}
           </div>
 
           <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
@@ -348,7 +337,7 @@ function ProductFormModal({ product, categories, saving, onClose, onSubmit }) {
             <button
               type="submit"
               disabled={saving || imageUploading || categories.length === 0}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {saving && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
               {saving ? 'Saving...' : product ? 'Save changes' : 'Create product'}
@@ -364,12 +353,13 @@ function AdminDashboardPage() {
   const dispatch = useDispatch()
   const {
     items,
-    categories,
     loading: productsLoading,
     error: productsError,
     adminActionLoading,
     adminActionError,
   } = useSelector((state) => state.products)
+  const categories = useSelector(selectUniqueCategories)
+  const categoriesError = useSelector((state) => state.categories.error)
   const {
     allOrders,
     adminLoading: ordersLoading,
@@ -377,23 +367,19 @@ function AdminDashboardPage() {
     updatingOrderIds,
   } = useSelector((state) => state.orders)
 
-  const [activeTab, setActiveTab] = useState('Overview')
+  const [activeTab, setActiveTab] = useState('Products')
   const [editingProduct, setEditingProduct] = useState(null)
   const [showProductForm, setShowProductForm] = useState(false)
+  const [categoryForm, setCategoryForm] = useState({ name: '', description: '', icon: '' })
+  const [categoryActionLoading, setCategoryActionLoading] = useState(false)
+  const [categoryActionError, setCategoryActionError] = useState('')
 
   useEffect(() => {
     dispatch(fetchAllOrders())
     dispatch(fetchAdminProducts())
-    dispatch(fetchCategories())
   }, [dispatch])
 
-  const nonCancelledOrders = allOrders.filter((order) => order.orderStatus !== 'CANCELLED')
-  const totalRevenue = nonCancelledOrders.reduce((total, order) => total + (Number(order.totalPrice) || 0), 0)
-  const lowStockCount = items.filter((product) => Number(product.stock) <= 5).length
-  const recentOrders = [...allOrders]
-    .sort((first, second) => new Date(second.createdAt || 0) - new Date(first.createdAt || 0))
-    .slice(0, 5)
-  const dashboardError = adminActionError || productsError || ordersError
+  const dashboardError = categoryActionError || categoriesError || adminActionError || productsError || ordersError
 
   const openNewProductForm = () => {
     setEditingProduct(null)
@@ -432,20 +418,58 @@ function AdminDashboardPage() {
     }
   }
 
+  const handleCategorySubmit = async (event) => {
+    event.preventDefault()
+    setCategoryActionError('')
+    setCategoryActionLoading(true)
+    try {
+      const response = await axiosInstance.post('/categories', {
+        name: categoryForm.name.trim(),
+        description: categoryForm.description.trim(),
+        icon: categoryForm.icon.trim(),
+      })
+      const createdCategory = response.data?.data?.category
+      if (!createdCategory) {
+        throw new Error('Invalid category creation response')
+      }
+      dispatch(categoryCreated(createdCategory))
+      setCategoryForm({ name: '', description: '', icon: '' })
+    } catch (error) {
+      setCategoryActionError(error.response?.data?.message || error.message || 'Unable to create category')
+    } finally {
+      setCategoryActionLoading(false)
+    }
+  }
+
+  const handleDeleteCategory = async (category) => {
+    if (!window.confirm(`Delete "${category.name}"?`)) return
+    setCategoryActionError('')
+    setCategoryActionLoading(true)
+    try {
+      await axiosInstance.delete(`/categories/${encodeURIComponent(category._id)}`)
+      dispatch(categoryDeleted(category._id))
+    } catch (error) {
+      setCategoryActionError(error.response?.data?.message || error.message || 'Unable to delete category')
+    } finally {
+      setCategoryActionLoading(false)
+    }
+  }
+
   const handleOrderStatusChange = (orderId, status) => {
     dispatch(updateOrderStatus({ orderId, status }))
   }
 
   const tabs = [
-    { name: 'Overview', icon: LayoutDashboard },
     { name: 'Products', icon: Package },
+    { name: 'Hero Banners', icon: Images },
+    { name: 'Categories', icon: Tags },
     { name: 'Orders', icon: ShoppingBag },
   ]
 
   return (
     <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-12">
       <header className="mb-8">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-indigo-700">Administration</p>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Administration</p>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Admin Dashboard</h1>
@@ -455,7 +479,7 @@ function AdminDashboardPage() {
             <button
               type="button"
               onClick={openNewProductForm}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700"
+              className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700"
             >
               <Plus size={17} aria-hidden="true" />
               Add New Product
@@ -473,7 +497,7 @@ function AdminDashboardPage() {
             aria-current={activeTab === name ? 'page' : undefined}
             className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition ${
               activeTab === name
-                ? 'border-indigo-600 text-indigo-800'
+                ? 'border-blue-600 text-blue-800'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -489,43 +513,6 @@ function AdminDashboardPage() {
         </p>
       )}
 
-      {activeTab === 'Overview' && (
-        <section aria-label="Dashboard overview">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              { label: 'Total Revenue', value: formatCurrency(totalRevenue), icon: '₹', detail: 'Excluding cancelled orders' },
-              { label: 'Total Orders', value: allOrders.length.toLocaleString('en-IN'), icon: ShoppingBag, detail: 'All customer orders' },
-              { label: 'Total Products', value: items.length.toLocaleString('en-IN'), icon: Package, detail: 'Active catalog products' },
-              { label: 'Low Stock', value: lowStockCount.toLocaleString('en-IN'), icon: Boxes, detail: 'Products with 5 or fewer units' },
-            ].map(({ label, value, icon: Icon, detail }) => (
-              <article key={label} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-medium text-slate-500">{label}</p>
-                    <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{value}</p>
-                  </div>
-                  <span className="flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-lg font-bold text-indigo-700">
-                    {typeof Icon === 'string' ? Icon : <Icon size={20} aria-hidden="true" />}
-                  </span>
-                </div>
-                <p className="mt-4 text-xs text-slate-500">{detail}</p>
-              </article>
-            ))}
-          </div>
-
-          <section className="mt-7 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-              <div>
-                <h2 className="font-bold text-slate-900">Recent Orders</h2>
-                <p className="mt-1 text-sm text-slate-500">The latest activity across your store.</p>
-              </div>
-              {ordersLoading && <LoaderCircle size={18} className="animate-spin text-indigo-700" aria-label="Loading orders" />}
-            </div>
-            <RecentOrdersTable orders={recentOrders} />
-          </section>
-        </section>
-      )}
-
       {activeTab === 'Products' && (
         <section aria-label="Product management" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
@@ -533,7 +520,7 @@ function AdminDashboardPage() {
               <h2 className="font-bold text-slate-900">Products</h2>
               <p className="mt-1 text-sm text-slate-500">Update product details, pricing, and stock levels.</p>
             </div>
-            {productsLoading && <LoaderCircle size={18} className="animate-spin text-indigo-700" aria-label="Loading products" />}
+            {productsLoading && <LoaderCircle size={18} className="animate-spin text-blue-700" aria-label="Loading products" />}
           </div>
           {productsLoading && items.length === 0 ? (
             <div className="flex items-center justify-center gap-2 px-5 py-16 text-sm text-slate-500" role="status">
@@ -542,7 +529,7 @@ function AdminDashboardPage() {
             </div>
           ) : items.length ? (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px] text-left text-sm">
+              <table className="w-full min-w-[1100px] text-left text-sm">
                 <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="px-5 py-3 font-semibold">Product</th>
@@ -569,18 +556,36 @@ function AdminDashboardPage() {
                             <div className="min-w-0">
                               <p className="line-clamp-2 font-semibold text-slate-900">{product.name}</p>
                               {product.brand && <p className="mt-0.5 text-xs text-slate-500">{product.brand}</p>}
+                              <div className="mt-1.5 flex flex-wrap gap-1">
+                                {(product.isDeal || isProductDiscounted(product)) && (
+                                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">Deal</span>
+                                )}
+                                {product.isNewArrival && (
+                                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700">New</span>
+                                )}
+                                {product.isBestSeller && (
+                                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">Best Seller</span>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-5 py-4 text-slate-600">
                           {product.category?.name || 'Uncategorized'}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-4 font-semibold text-slate-800">
-                          {formatCurrency(Number(product.discountPrice ?? product.price) || 0)}
+                        <td className="whitespace-nowrap px-5 py-4">
+                          {isProductDiscounted(product) ? (
+                            <>
+                              <p className="font-semibold text-blue-700">{formatCurrency(getEffectiveProductPrice(product))}</p>
+                              <p className="mt-0.5 text-xs text-slate-400 line-through">{formatCurrency(product.price)}</p>
+                            </>
+                          ) : (
+                            <p className="font-semibold text-slate-800">{formatCurrency(Number(product.price) || 0)}</p>
+                          )}
                         </td>
                         <td className="px-5 py-4">
                           <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${stock <= 5 ? stockStyles.low : stockStyles.available}`}>
-                            {stock === 0 ? 'Out of stock' : `${stock} in stock`}
+                            {stock === 0 ? 'Out of stock' : stock <= 5 ? `Low stock · ${stock}` : `${stock} in stock`}
                           </span>
                         </td>
                         <td className="px-5 py-4">
@@ -623,6 +628,90 @@ function AdminDashboardPage() {
         </section>
       )}
 
+      {activeTab === 'Hero Banners' && <HeroBannersManager />}
+
+      {activeTab === 'Categories' && (
+        <section aria-label="Category management" className="grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <form onSubmit={handleCategorySubmit} className="h-fit rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <h2 className="text-lg font-bold text-slate-900">Add a category</h2>
+            <p className="mt-1 text-sm text-slate-500">Create a category for organizing products.</p>
+            <label className="mt-5 block text-sm font-medium text-slate-700">
+              Name
+              <input
+                value={categoryForm.name}
+                onChange={(event) => setCategoryForm((current) => ({ ...current, name: event.target.value }))}
+                required
+                maxLength={80}
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+              />
+            </label>
+            <label className="mt-4 block text-sm font-medium text-slate-700">
+              Description
+              <textarea
+                value={categoryForm.description}
+                onChange={(event) => setCategoryForm((current) => ({ ...current, description: event.target.value }))}
+                rows="3"
+                maxLength={500}
+                className="mt-1.5 w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+              />
+            </label>
+            <label className="mt-4 block text-sm font-medium text-slate-700">
+              Icon name
+              <input
+                value={categoryForm.icon}
+                onChange={(event) => setCategoryForm((current) => ({ ...current, icon: event.target.value }))}
+                placeholder="e.g. Laptop"
+                maxLength={40}
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={categoryActionLoading}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {categoryActionLoading ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
+              Add Category
+            </button>
+          </form>
+
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <div>
+                <h2 className="font-bold text-slate-900">Categories</h2>
+                <p className="mt-1 text-sm text-slate-500">{categories.length} categories</p>
+              </div>
+              {categoryActionLoading && <LoaderCircle size={18} className="animate-spin text-blue-700" aria-label="Updating categories" />}
+            </div>
+            {categories.length ? (
+              <ul className="divide-y divide-slate-100">
+                {categories.map((category) => (
+                  <li key={category._id} className="flex items-center justify-between gap-4 px-5 py-4">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900">{category.name}</p>
+                      <p className="mt-0.5 truncate text-sm text-slate-500">{category.description || 'No description'}</p>
+                      {category.icon && <p className="mt-1 text-xs text-slate-400">Icon: {category.icon}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCategory(category)}
+                      disabled={categoryActionLoading}
+                      aria-label={`Delete ${category.name} category`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:opacity-50"
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                      Delete
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="px-5 py-12 text-center text-sm text-slate-500">No categories yet.</p>
+            )}
+          </section>
+        </section>
+      )}
+
       {activeTab === 'Orders' && (
         <section aria-label="Order management" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
@@ -630,7 +719,7 @@ function AdminDashboardPage() {
               <h2 className="font-bold text-slate-900">All Orders</h2>
               <p className="mt-1 text-sm text-slate-500">Review customer details and update fulfillment status.</p>
             </div>
-            {ordersLoading && <LoaderCircle size={18} className="animate-spin text-indigo-700" aria-label="Loading orders" />}
+            {ordersLoading && <LoaderCircle size={18} className="animate-spin text-blue-700" aria-label="Loading orders" />}
           </div>
           {ordersLoading && allOrders.length === 0 ? (
             <div className="flex items-center justify-center gap-2 px-5 py-16 text-sm text-slate-500" role="status">
@@ -679,9 +768,13 @@ function AdminDashboardPage() {
                             value={order.orderStatus || 'PROCESSING'}
                             disabled={updatingOrderIds.includes(order._id)}
                             onChange={(event) => handleOrderStatusChange(order._id, event.target.value)}
-                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:opacity-60"
+                            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
                           >
-                            {orderStatuses.map((status) => <option key={status} value={status}>{status}</option>)}
+                            {ORDER_STATUSES.map((status) => (
+                              <option key={status} value={status}>
+                                {status.charAt(0) + status.slice(1).toLowerCase()}
+                              </option>
+                            ))}
                           </select>
                         </td>
                       </tr>
@@ -702,6 +795,7 @@ function AdminDashboardPage() {
           product={editingProduct}
           categories={categories}
           saving={adminActionLoading}
+          error={adminActionError}
           onClose={closeProductForm}
           onSubmit={handleProductSubmit}
         />

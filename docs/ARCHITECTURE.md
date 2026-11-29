@@ -41,6 +41,22 @@ The modular monolith keeps the application deployable as a unified system while 
 
 - Represents a product category.
 - Provides the grouping and navigation structure for catalog products.
+- Stores a trimmed display name and a canonical lowercase slug; category creation and updates reject case-insensitive name or slug duplicates.
+
+## Client State Boundaries
+
+- Categories are fetched and cached in a dedicated Redux slice, with selectors that remove duplicate IDs and normalized names before rendering.
+- Product pricing and order-status presentation rules live in shared client utilities so catalog, cart, checkout, wishlist, and order views stay consistent.
+
+## Seed Behavior
+
+- The catalog seed matches categories and products by canonical slug or case-insensitive name, then upserts instead of clearing and reinserting records.
+- Banners are CMS-managed; the repository currently has no banner seed script.
+
+### Banner
+
+- Stores administrator-managed storefront hero slides, including display order and active state.
+- Public storefront reads return active banners; creation and management require an administrator.
 
 ### Product
 
